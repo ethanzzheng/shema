@@ -6,10 +6,13 @@
  * the sound desk looks at on a Sunday morning. This mirrors that surface so the
  * question "what does my volunteer have to do?" has an answer before the call.
  *
- * It is deliberately inert — divs, not buttons, so nobody tabs into a dead
- * control — and mirrors the real rail in /speak. If that rail gains or loses a
- * card, this should follow, or it stops being an honest likeness.
+ * It is deliberately inert — spans and divs, not buttons, so nobody tabs into
+ * a dead control — and mirrors the real rail in /speak, in the same tokens. If
+ * that rail gains or loses a card, this should follow, or it stops being an
+ * honest likeness.
  */
+
+import ShemaMark from '@/components/ShemaMark';
 
 const LINES: Array<{ ko: string; en: string }> = [
   {
@@ -37,66 +40,59 @@ export default function DeskPreview() {
   return (
     <figure className="dp-figure">
       <div className="dp-scroll">
-        <div className="dp-desk" aria-hidden="true">
+        <div className="v2-card dp-card" aria-hidden="true">
           <div className="dp-top">
-            <span className="dp-brand">✝ SHEMA</span>
-            <span className="dp-divider" />
+            <span className="v2-brand"><ShemaMark size={14} /><span className="v2-brand-name">Shema</span></span>
             <span className="dp-title">Broadcast desk</span>
-            <span className="dp-room">grace-korean</span>
-            <span className="dp-live">
-              <i className="dp-dot" /> ON AIR
-            </span>
+            <span className="ap-chip">grace-korean</span>
+            <span className="ap-status live"><span className="ap-dot" />Live · 12:41</span>
+            <span className="v2-btn v2-btn-ghost v2-btn-sm dp-stop">Stop broadcast</span>
           </div>
 
           <div className="dp-body">
             <aside className="dp-rail">
-              <div className="dp-stop">■ Stop broadcast</div>
-
-              <div className="dp-card">
+              <div className="dp-block">
                 <span className="dp-label">Direction</span>
                 <div className="dp-seg">
-                  <span className="dp-seg-on">한국어 → EN</span>
+                  <span className="on">한국어 → EN</span>
                   <span>EN → 한국어</span>
                 </div>
               </div>
 
-              <div className="dp-card">
+              <div className="dp-block">
                 <span className="dp-label">Sound source</span>
-                <div className="dp-select">Sanctuary mixer</div>
+                <div className="dp-select">Sanctuary mixer ⌄</div>
                 <div className="dp-meter">
                   {METER.map((h, i) => (
                     <i key={i} style={{ height: `${h}%` }} />
                   ))}
-                  <span className="dp-meter-tag">GOOD</span>
+                  <span className="dp-meter-tag ap-ok">Good</span>
                 </div>
               </div>
 
-              <div className="dp-card">
-                <div className="dp-card-head">
+              <div className="dp-block">
+                <div className="dp-block-head">
                   <span className="dp-label">Pacing</span>
-                  <span className="dp-label">Safe to change on air</span>
+                  <span className="dp-label-note ap-ok">Safe to change on air</span>
                 </div>
                 <div className="dp-seg">
                   <span>Fast</span>
-                  <span className="dp-seg-on dp-seg-plain">Smooth</span>
+                  <span className="on">Smooth</span>
                 </div>
               </div>
 
-              <div className="dp-card">
-                <div className="dp-card-head">
+              <div className="dp-block">
+                <div className="dp-block-head">
                   <span className="dp-label">Glossary</span>
                   <span className="dp-label">6</span>
                 </div>
-                <div className="dp-input">목장=Mokjang</div>
+                <div className="dp-term">목장 = Mokjang</div>
                 <p className="dp-hint">Added terms apply to the next sentence.</p>
               </div>
 
-              <div className="dp-card dp-card-gold">
+              <div className="dp-block">
                 <span className="dp-label">Congregation link</span>
-                <div className="dp-link-row">
-                  <span className="dp-link">tryshema.app/l/grace-korean</span>
-                  <span className="dp-qr" />
-                </div>
+                <span className="dp-link">tryshema.app/l/grace-korean</span>
               </div>
             </aside>
 
@@ -104,7 +100,7 @@ export default function DeskPreview() {
               <div className="dp-stats">
                 <div>
                   <span className="dp-label">Hearing the pastor</span>
-                  <strong className="dp-stat dp-stat-ok">● Clear</strong>
+                  <strong className="dp-stat ap-ok">● Clear</strong>
                 </div>
                 <div>
                   <span className="dp-label">Delay to the pews</span>
@@ -116,14 +112,14 @@ export default function DeskPreview() {
                 </div>
               </div>
 
-              <div className="dp-panel">
+              <div className="dp-feed">
                 <div className="dp-cols">
                   <span className="dp-label">한국어 · spoken</span>
                   <span className="dp-label">English · sent to the pews</span>
                 </div>
                 {LINES.map((l) => (
                   <div className="dp-pair" key={l.en}>
-                    <p className="dp-ko">{l.ko}</p>
+                    <p className="dp-ko" lang="ko">{l.ko}</p>
                     <p className="dp-en">{l.en}</p>
                   </div>
                 ))}

@@ -10,8 +10,9 @@
 import type { Viewport } from 'next';
 import { ClerkProvider } from '@clerk/nextjs';
 
-// The demo is always dark, whatever the phone's setting.
-export const viewport: Viewport = { themeColor: '#131318' };
+// The demo is always light, like the homepage it is reached from, whatever
+// the phone's setting (.v2-light in demo/page.tsx).
+export const viewport: Viewport = { themeColor: '#F7F7F7' };
 
 export default function DemoLayout({ children }: { children: React.ReactNode }) {
   const publishableKey = process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY;
@@ -30,13 +31,14 @@ export default function DemoLayout({ children }: { children: React.ReactNode }) 
       signInFallbackRedirectUrl="/demo"
       signUpFallbackRedirectUrl="/demo"
       afterSignOutUrl="/demo"
+      // The site's light tokens (home.css), so the sign-in modal matches the page.
       appearance={{
         variables: {
-          colorPrimary: '#8FA9FF',
-          colorBackground: '#17171A',
-          colorText: '#F4F1EA',
-          colorInputBackground: 'rgba(244,241,234,0.04)',
-          borderRadius: '8px',
+          colorPrimary: '#1F3FCC',
+          colorBackground: '#FFFFFF',
+          colorText: '#111111',
+          colorInputBackground: '#F7F7F7',
+          borderRadius: '12px',
         },
       }}
     >

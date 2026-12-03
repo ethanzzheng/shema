@@ -1,466 +1,242 @@
 /*
- * Public demo.
+ * Public demo, in the homepage's language: home.css tokens and components,
+ * app.css for the status pill and the segmented control. Always light, like
+ * the homepage it is reached from (.v2-light on the root).
  *
- * Same night/cream palette and gold accent as the product, but composed for a
- * stranger arriving from a cold email on a phone: one thing to do per screen,
- * and the captions are the hero because they are the proof. Each screen is one
- * card, so the steps and the controls read as a single tool.
+ * Deck and pew: the controls on the left, what the congregation gets on the
+ * right, the split the homepage's hero already makes. The pew panel is the
+ * homepage's try-it preview grown up: a sample line before the demo starts,
+ * the live transcript once it has. On a phone the deck stacks, controls first.
  */
 
-.dm-root {
-  min-height: 100dvh; display: flex; flex-direction: column;
-  background:
-    radial-gradient(900px 420px at 50% -120px, rgba(143, 169, 255, 0.09), transparent 70%),
-    var(--bg);
-  --line: rgba(244, 241, 234, 0.09);
-  --line-2: rgba(244, 241, 234, 0.16);
-  --card: rgba(244, 241, 234, 0.025);
-}
+.dm-root { display: flex; flex-direction: column; }
+.dm-root .v2-btn { text-decoration: none; }
+.dm-main { flex: 1; width: 100%; max-width: 1240px; margin: 0 auto; padding: clamp(28px, 5vh, 56px) var(--gutter) 80px; }
 
-.dm-bar {
-  position: sticky; top: 0; z-index: 10;
-  display: flex; align-items: center; gap: 12px;
-  min-height: 60px;
-  padding: 10px clamp(16px, 4vw, 28px);
-  border-bottom: 1px solid var(--line);
-  background: color-mix(in srgb, var(--bg) 85%, transparent);
-  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
-}
-.dm-brand { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; color: var(--gold); text-decoration: none; }
-.dm-brand-name { font-family: var(--font-mono, monospace); font-size: 11px; letter-spacing: 0.24em; text-transform: uppercase; }
-.dm-bar-end { margin-left: auto; display: inline-flex; align-items: center; gap: 12px; }
+/* ── Head ───────────────────────────────────────────────────────────────── */
+.dm-head { max-width: 62ch; }
+.dm-head h1 { margin-top: 2px; font-size: clamp(32px, 4.2vw, 52px); line-height: 1.05; letter-spacing: -0.03em; font-weight: 600; text-wrap: balance; }
+.dm-lead { margin-top: 14px; font-size: 17px; line-height: 1.6; color: var(--muted); max-width: 52ch; }
+.dm-meta { display: flex; flex-wrap: wrap; gap: 8px 22px; margin-top: 18px; font-size: 14px; color: var(--faint); }
+.dm-meta span { display: inline-flex; align-items: center; gap: 8px; }
+.dm-meta span::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: var(--accent); }
 
-.dm-main { flex: 1; width: 100%; max-width: 780px; margin: 0 auto; padding: clamp(32px, 7vw, 72px) clamp(16px, 5vw, 24px) 72px; }
+/* ── Deck ───────────────────────────────────────────────────────────────── */
+.dm-deck { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; margin-top: 32px; align-items: start; }
+.dm-live-head + .dm-deck { margin-top: 20px; }
+.dm-root .dm-controls { padding: clamp(18px, 2.2vw, 26px); gap: 20px; }
+.dm-step { display: flex; flex-direction: column; gap: 10px; }
+.dm-step-head { display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 600; letter-spacing: 0.02em; color: var(--faint); }
+.dm-step-head b { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-size: 12.5px; }
 
-/* ── Intro ───────────────────────────────────────────────────────────────── */
-.dm-hero { margin-bottom: clamp(24px, 4vw, 36px); }
-.dm-kicker {
-  display: inline-flex; align-items: center; gap: 8px;
-  padding: 6px 12px; border-radius: 999px;
-  border: 1px solid rgba(143, 169, 255, 0.3); background: rgba(143, 169, 255, 0.08);
-  color: var(--gold); font-size: 0.78rem; font-weight: 600; letter-spacing: 0.02em;
+/* Direction cards. aria-pressed alone is invisible: the picked one is outlined
+   in the accent and ticked. */
+.dm-dirs { display: flex; flex-direction: column; gap: 8px; }
+.dm-dir {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px;
+  min-height: 60px; padding: 10px 14px; border-radius: 14px;
+  border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink);
+  font: inherit; text-align: left; cursor: pointer;
+  transition: border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
 }
-.dm-lede { margin-top: 16px; font-size: clamp(2rem, 6vw, 2.9rem); font-weight: 600; line-height: 1.1; letter-spacing: -0.025em; text-wrap: balance; }
-.dm-intro { color: var(--text-muted); font-size: clamp(1rem, 2.4vw, 1.1rem); line-height: 1.6; margin-top: 14px; max-width: 54ch; }
+.dm-dir:hover { border-color: var(--ink); }
+.dm-dir:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.dm-dir[aria-pressed='true'] { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent); }
+.dm-dir-pair { display: flex; align-items: center; gap: 8px; font-size: 16.5px; font-weight: 600; }
+.dm-dir-pair svg { width: 14px; height: 14px; color: var(--accent); flex: none; }
+.dm-dir-sub { display: block; margin-top: 2px; font-size: 13.5px; color: var(--muted); font-weight: 400; }
+.dm-dir-check { width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--line-strong); display: grid; place-items: center; color: transparent; font-size: 13px; }
+.dm-dir[aria-pressed='true'] .dm-dir-check { background: var(--accent); border-color: var(--accent); color: var(--on-ink); }
 
-/* ── Card ────────────────────────────────────────────────────────────────── */
-.dm-card {
-  border: 1px solid var(--line);
-  border-radius: 20px;
-  background: linear-gradient(180deg, rgba(244, 241, 234, 0.04), rgba(244, 241, 234, 0.015));
-  box-shadow: inset 0 1px 0 rgba(244, 241, 234, 0.05), 0 30px 60px -30px rgba(0, 0, 0, 0.6);
-  overflow: hidden;
-}
-.dm-card-sec { padding: clamp(18px, 3.5vw, 26px); }
-.dm-card-sec + .dm-card-sec { border-top: 1px solid var(--line); }
-.dm-card-foot { border-top: 1px solid var(--line); background: rgba(0, 0, 0, 0.14); }
-.dm-step-head { display: flex; align-items: center; gap: 10px; font-size: 0.9rem; font-weight: 600; color: var(--text); }
-.dm-num {
-  display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%;
-  background: rgba(143, 169, 255, 0.14); color: var(--gold);
-  font-size: 0.72rem; font-weight: 700; font-variant-numeric: tabular-nums;
-}
-
-/* A grid, not a wrapping row: with three directions a row wrapped 2 + 1 on a
-   landscape phone, leaving one button alone at full width. */
-.dm-langs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 16px; }
-.dm-lang {
-  position: relative;
-  min-height: 84px;
-  display: flex; flex-direction: column; justify-content: center; gap: 6px;
-  padding: 14px 40px 14px 16px; text-align: left;
-  border: 1px solid var(--line-2); border-radius: 14px;
-  background: rgba(244, 241, 234, 0.02); color: var(--text);
-  font-family: var(--font-sans); font-size: 1rem; cursor: pointer;
-  transition: border-color 160ms var(--ease), background-color 160ms var(--ease), box-shadow 160ms var(--ease), transform 120ms var(--ease);
-}
-.dm-lang:hover { border-color: rgba(143, 169, 255, 0.45); background: rgba(143, 169, 255, 0.04); }
-.dm-lang:active { transform: scale(0.99); }
-.dm-lang:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.dm-lang-pair { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; font-size: 1.02rem; }
-.dm-lang-pair svg { width: 13px; height: 13px; color: var(--text-muted); flex: none; }
-.dm-lang-sub { color: var(--text-muted); font-size: 0.8rem; line-height: 1.4; text-wrap: balance; }
-/* aria-pressed alone is invisible. A prospect picking a direction has to see
-   which one is picked, not read a sentence underneath to find out. */
-.dm-lang-check {
-  position: absolute; top: 12px; right: 12px;
-  display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%;
-  border: 1.5px solid var(--line-2); color: transparent; font-size: 11px;
-  transition: background-color 160ms var(--ease), border-color 160ms var(--ease), color 160ms var(--ease);
-}
-.dm-lang[aria-pressed='true'] {
-  border-color: var(--gold);
-  background: rgba(143, 169, 255, 0.08);
-  box-shadow: 0 0 0 3px rgba(143, 169, 255, 0.12);
-}
-.dm-lang[aria-pressed='true'] .dm-lang-check { background: var(--gold); border-color: var(--gold); color: var(--night); }
-.dm-lang[aria-pressed='true'] .dm-lang-sub { color: rgba(244, 241, 234, 0.72); }
-
-/* ── Buttons ─────────────────────────────────────────────────────────────── */
-.dm-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 16px; }
-.dm-btn {
-  display: inline-flex; align-items: center; justify-content: center; gap: 9px;
-  min-height: 52px; padding: 12px 22px;
-  border-radius: 12px; border: 1px solid var(--line-2);
-  background: rgba(244, 241, 234, 0.03); color: var(--text);
-  font-family: var(--font-sans); font-size: 0.97rem; font-weight: 600;
-  cursor: pointer; white-space: nowrap; text-decoration: none;
-  transition: border-color 160ms var(--ease), background-color 160ms var(--ease), transform 120ms var(--ease), box-shadow 160ms var(--ease);
-}
-.dm-btn svg { width: 17px; height: 17px; flex: none; }
-.dm-btn:hover:not(:disabled) { border-color: rgba(244, 241, 234, 0.32); background: rgba(244, 241, 234, 0.06); }
-.dm-btn:active:not(:disabled) { transform: scale(0.985); }
-.dm-btn:disabled { opacity: 0.5; cursor: not-allowed; }
-.dm-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.dm-btn-primary {
-  background: linear-gradient(180deg, var(--gold-hover), var(--gold)); border-color: var(--gold); color: var(--night);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 8px 24px -10px rgba(143, 169, 255, 0.6);
-}
-.dm-btn-primary:hover:not(:disabled) { background: var(--gold-hover); border-color: var(--gold-hover); color: var(--night); }
-.dm-btn-sm { min-height: 40px; padding: 8px 14px; font-size: 0.85rem; border-radius: 10px; }
-.dm-btn-sm svg { width: 14px; height: 14px; }
-.dm-spin { width: 15px; height: 15px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: dmSpin 0.7s linear infinite; }
-@keyframes dmSpin { to { transform: rotate(360deg); } }
-
-/* ── Live ────────────────────────────────────────────────────────────────── */
-.dm-session .dm-live-head, .dm-session .dm-tools, .dm-session .dm-captions { padding-inline: clamp(16px, 3.5vw, 24px); }
-.dm-live-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding-block: 14px; border-bottom: 1px solid var(--line); }
-.dm-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--gold); flex: 0 0 auto; box-shadow: 0 0 0 0 rgba(143, 169, 255, 0.5); animation: dmPulse 2s ease-out infinite; }
-@keyframes dmPulse { 0% { box-shadow: 0 0 0 0 rgba(143, 169, 255, 0.5); } 70%, 100% { box-shadow: 0 0 0 7px rgba(143, 169, 255, 0); } }
-.dm-listening {
-  display: inline-flex; align-items: center; gap: 8px;
-  padding: 5px 11px; border-radius: 999px;
-  background: rgba(143, 169, 255, 0.1); color: var(--gold);
-  font-size: 0.78rem; font-weight: 600; letter-spacing: 0.02em;
-}
-.dm-listening.paused { background: rgba(244, 241, 234, 0.06); color: var(--text-muted); }
-.dm-listening.paused .dm-dot { background: rgba(244, 241, 234, 0.35); animation: none; }
-.dm-dir { display: inline-flex; align-items: center; gap: 6px; color: var(--text-muted); font-size: 0.85rem; font-weight: 500; }
-.dm-dir svg { width: 11px; height: 11px; }
-.dm-left {
-  margin-left: auto; display: inline-flex; align-items: center; gap: 6px;
-  padding: 5px 10px; border-radius: 8px; border: 1px solid var(--line);
-  font-family: var(--font-mono, monospace); font-size: 0.75rem; color: var(--text-muted); font-variant-numeric: tabular-nums;
-}
-.dm-left svg { width: 13px; height: 13px; }
-
-.dm-tools { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding-block: 14px; border-bottom: 1px solid var(--line); }
-/* The meter is the proof the mic is actually working, before a word lands. */
-.dm-meter { flex: 1 1 160px; min-width: 120px; display: flex; gap: 3px; align-items: center; height: 26px; }
-.dm-meter span { flex: 1; max-width: 6px; border-radius: 2px; background: rgba(244, 241, 234, 0.12); transition: background-color 120ms linear; }
-.dm-meter span.on { background: var(--gold); }
-.dm-toggles { display: flex; gap: 6px; flex-wrap: wrap; }
-/* Sits with the live status rather than in a settings panel: it controls
-   something the listener is hearing right now. */
-.dm-voice {
-  display: inline-flex; align-items: center; gap: 7px;
-  min-height: 38px; padding: 0 12px; border-radius: 10px;
-  border: 1px solid var(--line-2); background: rgba(244, 241, 234, 0.03); color: var(--text-muted);
-  font-family: var(--font-sans); font-size: 0.84rem; font-weight: 500;
-  cursor: pointer; white-space: nowrap;
-  transition: color 140ms var(--ease), border-color 140ms var(--ease), background-color 140ms var(--ease);
-}
-.dm-voice svg { width: 15px; height: 15px; flex: none; }
-.dm-voice:hover { color: var(--text); border-color: rgba(244, 241, 234, 0.3); }
-.dm-voice:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.dm-voice[aria-pressed='true'] { color: var(--gold); border-color: rgba(143, 169, 255, 0.4); background: rgba(143, 169, 255, 0.08); }
-.dm-voice[aria-pressed='false'] { color: rgba(244, 241, 234, 0.45); }
-
-.dm-captions { display: flex; flex-direction: column; gap: 20px; min-height: 220px; padding-block: 22px 26px; }
-.dm-cap { animation: dmIn 260ms var(--ease) both; padding-left: 14px; border-left: 2px solid transparent; transition: border-color 300ms var(--ease); }
-.dm-cap:last-child { border-left-color: var(--gold); }
-.dm-cap-src { color: rgba(244, 241, 234, 0.5); font-size: 0.92rem; line-height: 1.55; }
-.dm-cap-out { color: var(--text); font-size: 1.18rem; line-height: 1.5; margin-top: 4px; letter-spacing: -0.005em; }
-.dm-cap:not(:last-child) .dm-cap-out { color: rgba(244, 241, 234, 0.78); }
-@keyframes dmIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) { .dm-cap, .dm-dot, .dm-spin { animation: none; } }
-
-.dm-waiting { color: rgba(244, 241, 234, 0.4); font-size: 0.98rem; line-height: 1.6; max-width: 46ch; }
-
-/* ── Wall / QR ───────────────────────────────────────────────────────────── */
-.dm-wall {
-  margin-top: 20px; padding: clamp(20px, 3.5vw, 28px);
-  border: 1px solid rgba(143, 169, 255, 0.32);
-  background:
-    radial-gradient(120% 100% at 100% 0%, rgba(143, 169, 255, 0.1), transparent 60%),
-    rgba(143, 169, 255, 0.03);
-  border-radius: 20px;
-}
-.dm-wall h2 { font-size: 1.22rem; font-weight: 600; letter-spacing: -0.01em; }
-.dm-wall p { color: var(--text-muted); font-size: 0.95rem; line-height: 1.6; margin-top: 8px; max-width: 46ch; }
-.dm-wall .dm-actions { margin-top: 18px; }
-
-.dm-qr { display: flex; gap: 22px; align-items: center; flex-wrap: wrap; margin-top: 18px; }
-.dm-qr img { width: 136px; height: 136px; border-radius: 14px; background: #fff; padding: 10px; box-shadow: 0 10px 30px -12px rgba(0, 0, 0, 0.6); }
-.dm-qr-copy { flex: 1 1 220px; min-width: 0; }
-.dm-qr-copy p { color: var(--text-muted); font-size: 0.93rem; line-height: 1.6; margin-top: 0; }
-
-.dm-note { color: rgba(244, 241, 234, 0.48); font-size: 0.84rem; margin-top: 14px; line-height: 1.55; }
+.dm-actions { display: flex; flex-direction: column; gap: 10px; }
+.dm-actions .v2-btn { width: 100%; min-height: 52px; }
+.dm-actions .v2-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.dm-note { font-size: 13.5px; line-height: 1.5; color: var(--faint); }
 .dm-note-icon { display: flex; gap: 8px; align-items: flex-start; }
-.dm-note-icon svg { width: 15px; height: 15px; flex: none; margin-top: 2px; }
-.dm-error { color: var(--alert); font-size: 0.9rem; margin-top: 14px; }
-
-.dm-closing {
-  margin: 40px 0 0;
-  font-size: clamp(20px, 3.4vw, 26px);
-  font-weight: 600; letter-spacing: -0.015em;
-  color: var(--cream); text-wrap: balance;
-}
-
-@media (max-width: 640px) {
-  /* Stacked, and tighter than on desktop: three of them at full height
-     pushed "Play a sample" below the fold on an iPhone SE. */
-  .dm-langs { grid-template-columns: 1fr; gap: 8px; }
-  .dm-lang { min-height: 60px; padding: 11px 44px 11px 14px; gap: 3px; }
-  .dm-lang-check { top: 50%; transform: translateY(-50%); right: 14px; }
-  .dm-actions { grid-template-columns: 1fr; }
-  .dm-btn { width: 100%; }
-  .dm-bar .dm-btn { width: auto; }
-  .dm-tools { gap: 12px; }
-  .dm-meter { flex-basis: 100%; }
-  .dm-left { margin-left: 0; }
-  .dm-live-head .dm-left { margin-left: auto; }
-}
-
-/* A sign-in offer inside a sentence, not another button competing with the
-   two that start the demo. */
-.dm-link {
-  /* Vertical padding on an inline element grows the hit area without changing
-     the line box, so the sentence still wraps the same on a phone. */
-  background: none; border: 0; padding: 6px 0;
-  font: inherit; color: var(--accent);
-  text-decoration: underline; text-underline-offset: 2px;
-  cursor: pointer;
-}
-.dm-link:hover { color: var(--gold-hover); }
+.dm-note-icon svg { width: 15px; height: 15px; flex: none; margin-top: 2px; color: var(--accent); }
+/* A sign-in offer inside a sentence, not another button competing with the two
+   that start the demo. Vertical padding grows the hit area without changing
+   the line box, so the sentence still wraps the same on a phone. */
+.dm-link { background: none; border: 0; padding: 6px 0; font: inherit; color: var(--accent); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 .dm-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
+.dm-spin { width: 15px; height: 15px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: v2-spin 0.7s linear infinite; }
+.dm-error { margin-top: 20px; color: var(--danger); font-size: 15px; line-height: 1.5; }
 
-/* ── Broadcast desk preview ──────────────────────────────────────────────
-   A likeness of /speak for the closing screen. Values track the real rail
-   (1px rgba(244,241,234,0.12) border, radius 10, 14/16 padding, 9.5px mono
-   labels) so the two do not drift apart visually. */
-.dp-figure { margin: 28px 0 0; }
+/* ── Pew ────────────────────────────────────────────────────────────────── */
+.dm-pew { display: flex; flex-direction: column; gap: 10px; }
+.dm-pew .v2-try-visual { min-height: 320px; background: var(--surface); }
+.dm-pew .v2-tv-dir { gap: 6px; }
+.dm-pew .v2-tv-live.off { color: var(--faint); }
+.dm-pew .v2-tv-live.off::before { animation: none; }
+.dm-pew .v2-tv-foot { display: inline-flex; align-items: center; gap: 8px; }
+.dm-pew .v2-tv-foot svg { color: var(--accent); flex: none; }
+.dm-pew-cap { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--muted); }
+.dm-pew-cap svg { color: var(--accent); flex: none; }
 
-/* The desk is a two-column layout; below ~760px it is swiped, not reflowed —
-   reflowing it would stop it looking like the thing it is depicting. */
-.dp-scroll {
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
-  border-radius: 12px;
-  border: 1px solid rgba(244, 241, 234, 0.1);
-  background: #0f0f13;
-}
-.dp-desk { min-width: 720px; font-size: 12px; }
+/* The live transcript: the newest line bright, the heard ones fading above. */
+.dm-captions { flex: 1; display: flex; flex-direction: column; gap: 16px; padding: 18px 22px 22px; max-height: min(70vh, 640px); overflow-y: auto; overscroll-behavior: contain; }
+.dm-cap { animation: v2-rise 0.4s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.dm-cap-src { font-size: 14px; color: var(--muted); line-height: 1.5; }
+.dm-cap-out { margin-top: 4px; font-size: 19px; line-height: 1.35; font-weight: 500; color: var(--ink); letter-spacing: -0.01em; }
+.dm-cap.old { opacity: 0.55; }
+.dm-cap.now { position: relative; padding-top: 14px; }
+.dm-cap.now::before { content: ''; position: absolute; top: 0; left: 0; width: 28px; height: 2px; background: var(--accent); }
+.dm-cap.now .dm-cap-out { font-size: 22px; }
+.dm-waiting { font-size: 15px; line-height: 1.6; color: var(--faint); max-width: 46ch; }
 
-.dp-top {
-  display: flex; align-items: center; gap: 10px;
-  padding: 12px 16px;
-  border-bottom: 1px solid rgba(244, 241, 234, 0.1);
+/* ── Live ───────────────────────────────────────────────────────────────── */
+.dm-live-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.dm-dirlabel { display: inline-flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; }
+.dm-dirlabel svg { width: 13px; height: 13px; color: var(--accent); }
+.dm-left { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
+.dm-left svg { width: 14px; height: 14px; }
+.dm-meter { display: flex; align-items: center; gap: 3px; height: 56px; padding: 0 2px; }
+.dm-meter span { flex: 1; max-width: 6px; border-radius: 2px; background: color-mix(in srgb, var(--ink) 12%, transparent); transition: background-color 120ms linear; }
+.dm-meter span.on { background: var(--accent); }
+.dm-toggles { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.dm-toggles .ap-seg { flex: 1; min-width: 220px; }
+.dm-toggles .ap-seg button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; }
+.dm-toggles .ap-seg svg, .dm-toggles .v2-btn svg { width: 14px; height: 14px; flex: none; }
+.dm-root .dm-src[aria-pressed='false'] { color: var(--faint); }
+/* Shown when the browser blocks the sample's autoplay. */
+.dm-tap {
+  display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 10px 14px;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); border-radius: 12px;
+  background: var(--accent-soft); color: var(--ink);
+  font: inherit; font-size: 14.5px; text-align: left; cursor: pointer;
 }
-.dp-brand { font-size: 10px; letter-spacing: 0.18em; color: var(--gold); }
-.dp-divider { width: 1px; height: 14px; background: rgba(244, 241, 234, 0.18); }
-.dp-title { color: var(--cream); font-weight: 500; }
-.dp-room {
-  font-family: var(--font-mono, ui-monospace, monospace); font-size: 10px;
-  color: rgba(244, 241, 234, 0.6);
-  border: 1px solid rgba(244, 241, 234, 0.14);
-  border-radius: 6px; padding: 3px 8px;
-}
-.dp-live {
-  margin-left: auto; display: inline-flex; align-items: center; gap: 6px;
-  font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: 9.5px; letter-spacing: 0.12em;
-  color: var(--alert);
-  border: 1px solid rgba(255, 138, 128, 0.4);
-  border-radius: 999px; padding: 4px 10px;
-}
-.dp-dot { width: 6px; height: 6px; border-radius: 999px; background: var(--alert); }
+.dm-tap svg { width: 18px; height: 18px; color: var(--accent); flex: none; }
+.dm-tap strong { color: var(--accent); font-weight: 600; }
+.dm-tap:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-.dp-body { display: grid; grid-template-columns: 236px 1fr; gap: 14px; padding: 14px 16px; }
-.dp-rail { display: flex; flex-direction: column; gap: 10px; }
+/* ── QR ─────────────────────────────────────────────────────────────────── */
+.dm-root .dm-qr { margin-top: 20px; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 24px; align-items: center; padding: clamp(18px, 2.2vw, 26px); }
+.dm-qr-code { width: 132px; height: 132px; border-radius: 12px; background: #fff; padding: 8px; border: 1px solid var(--line); }
+.dm-qr h2 { font-size: 20px; font-weight: 600; letter-spacing: -0.015em; }
+.dm-qr p { margin-top: 8px; color: var(--muted); font-size: 15px; line-height: 1.55; max-width: 48ch; }
+.dm-qr-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 14px; }
+.dm-link-chip { font-family: var(--font-mono, monospace); font-size: 13px; color: var(--muted); padding: 8px 12px; border-radius: 999px; border: 1px dashed var(--line-strong); overflow-wrap: anywhere; }
 
-.dp-stop {
-  border-radius: 10px; padding: 12px 14px; text-align: center;
-  background: rgba(255, 138, 128, 0.12);
-  border: 1px solid rgba(255, 138, 128, 0.35);
-  color: var(--alert); font-weight: 500;
-}
-.dp-card {
-  border: 1px solid rgba(244, 241, 234, 0.12);
-  border-radius: 10px; padding: 12px 14px;
-  display: flex; flex-direction: column; gap: 9px;
-}
-.dp-card-gold { border-color: rgba(143, 169, 255, 0.4); }
-.dp-card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
-.dp-label {
-  font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: 9.5px; letter-spacing: 0.1em; text-transform: uppercase;
-  color: rgba(244, 241, 234, 0.45);
-}
+/* ── End: the sign-in wall ──────────────────────────────────────────────── */
+.dm-root .dm-end { max-width: 640px; margin: 40px auto 0; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 14px; padding: clamp(24px, 4vw, 40px); }
+.dm-end .v2-eyebrow { margin-bottom: 0; }
+.dm-end h2 { font-size: clamp(26px, 3vw, 36px); letter-spacing: -0.025em; font-weight: 600; }
+.dm-end p { color: var(--muted); font-size: 16px; line-height: 1.55; max-width: 44ch; }
+.dm-end .dm-actions { flex-direction: row; justify-content: center; width: 100%; margin-top: 6px; }
+.dm-end .dm-actions .v2-btn { width: auto; min-width: 200px; }
 
-.dp-seg {
-  display: grid; grid-template-columns: 1fr 1fr; gap: 4px;
-  border: 1px solid rgba(244, 241, 234, 0.12);
-  border-radius: 8px; padding: 3px;
-}
-.dp-seg > span {
-  text-align: center; padding: 6px 4px; border-radius: 6px;
-  font-size: 11px; color: rgba(244, 241, 234, 0.55);
-}
-/* Qualified by the element: the `.dp-seg > span` rule above is more specific
-   than a bare class, and silently won the colour, leaving pale text on a pale
-   chip. */
-.dp-seg > span.dp-seg-on { background: var(--gold); color: #1B1B18; font-weight: 500; }
-.dp-seg > span.dp-seg-plain { background: rgba(244, 241, 234, 0.92); color: #1B1B18; font-weight: 500; }
+/* ── End: the desk, and the ask ─────────────────────────────────────────── */
+.dm-desk { margin-top: 56px; }
+.dm-closing { display: flex; justify-content: center; margin-top: 32px; }
 
-.dp-select {
-  border: 1px solid rgba(244, 241, 234, 0.14);
-  border-radius: 8px; padding: 7px 10px; color: var(--cream); font-size: 11px;
-}
-.dp-meter { display: flex; align-items: flex-end; gap: 2px; height: 22px; }
-.dp-meter i { width: 4px; border-radius: 1px; background: var(--gold); opacity: 0.85; }
-.dp-meter-tag {
-  margin-left: auto; align-self: center;
-  font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: 9px; letter-spacing: 0.1em; color: var(--gold);
-}
-
-.dp-input {
-  border: 1px solid rgba(244, 241, 234, 0.14);
-  border-radius: 8px; padding: 7px 10px;
-  color: rgba(244, 241, 234, 0.9); font-size: 11px;
-}
-.dp-hint { margin: 0; font-size: 10px; line-height: 1.4; color: rgba(244, 241, 234, 0.4); }
-.dp-link-row { display: flex; align-items: center; gap: 8px; }
-.dp-link { font-size: 10.5px; color: var(--gold); word-break: break-all; }
-.dp-qr {
-  flex: none; width: 30px; height: 30px; border-radius: 4px;
-  background:
-    repeating-linear-gradient(90deg, var(--cream) 0 3px, transparent 3px 6px),
-    repeating-linear-gradient(0deg, var(--cream) 0 3px, #0f0f13 3px 6px);
-  opacity: 0.75;
-}
-
-.dp-main { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-.dp-stats { display: flex; gap: 28px; padding: 2px 2px 10px; }
-.dp-stats > div { display: flex; flex-direction: column; gap: 5px; }
-.dp-stat { color: var(--cream); font-size: 15px; font-weight: 500; }
-.dp-stat-ok { color: var(--gold); font-size: 13px; }
-
-.dp-panel {
-  border: 1px solid rgba(244, 241, 234, 0.12);
-  border-radius: 10px; padding: 14px 16px;
-  display: flex; flex-direction: column; gap: 10px;
-}
-.dp-cols, .dp-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
-.dp-cols { padding-bottom: 8px; border-bottom: 1px solid rgba(244, 241, 234, 0.1); }
-.dp-pair { padding: 7px 0; border-bottom: 1px solid rgba(244, 241, 234, 0.05); }
-.dp-pair:last-child { border-bottom: 0; }
-.dp-ko { margin: 0; color: rgba(244, 241, 234, 0.55); line-height: 1.5; }
-.dp-en { margin: 0; color: var(--cream); line-height: 1.5; }
-
-.dp-caption {
-  margin: 12px 2px 0;
-  font-size: 13px; line-height: 1.55;
-  color: rgba(244, 241, 234, 0.55);
-  max-width: 62ch;
-}
-
-/* Audio settings: a folded row at the foot of the card, for visitors with a
-   headset or USB mic plugged in. The closed row says what is in use. */
+/* ── Audio settings (AudioSettings.tsx): the card's folded foot ─────────── */
+.dm-audio { border-top: 1px solid var(--line); padding-top: 4px; }
 .dm-audio-toggle {
   width: 100%; display: flex; align-items: center; gap: 10px;
-  min-height: 52px; padding: 10px clamp(16px, 3.5vw, 24px);
+  min-height: 48px; padding: 8px 0 0;
   background: none; border: 0; text-align: left;
-  color: var(--text); font-family: var(--font-sans); font-size: 0.9rem;
-  cursor: pointer;
+  color: var(--ink); font: inherit; font-size: 14px; cursor: pointer;
 }
-.dm-audio-toggle:hover .dm-audio-title { color: var(--text); }
-.dm-audio-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.dm-audio-icon { width: 17px; height: 17px; color: var(--text-muted); flex: none; }
-.dm-audio-title { font-weight: 600; color: rgba(244, 241, 234, 0.85); flex: none; }
-.dm-audio-sum {
-  flex: 1; min-width: 0; color: var(--text-muted); font-size: 0.84rem;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right;
-}
-.dm-audio-caret { width: 14px; height: 14px; color: var(--text-muted); flex: none; transition: transform 200ms var(--ease); }
+.dm-audio-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
+.dm-audio-icon { width: 16px; height: 16px; color: var(--muted); flex: none; }
+.dm-audio-title { font-weight: 600; flex: none; }
+.dm-audio-sum { flex: 1; min-width: 0; color: var(--faint); font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; }
+.dm-audio-sep { margin: 0 8px; opacity: 0.6; }
+.dm-audio-caret { width: 14px; height: 14px; color: var(--muted); flex: none; transition: transform 0.2s ease; }
 .dm-audio.open .dm-audio-caret { transform: rotate(180deg); }
-.dm-audio-panel {
-  display: grid; gap: 14px;
-  padding: 4px clamp(16px, 3.5vw, 24px) 20px;
-  animation: dmIn 220ms var(--ease) both;
-}
+.dm-audio-panel { display: grid; gap: 14px; padding: 10px 0 4px; animation: v2-rise 0.25s ease both; }
 .dm-audio-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .dm-audio-row { display: grid; gap: 7px; align-content: start; min-width: 0; }
-.dm-audio-label { font-size: 0.78rem; font-weight: 600; color: var(--text-muted); letter-spacing: 0.01em; }
+.dm-audio-label { font-size: 12.5px; font-weight: 600; color: var(--faint); letter-spacing: 0.02em; }
 .dm-select { position: relative; display: block; min-width: 0; }
-.dm-select > svg:first-child { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); width: 16px; height: 16px; color: var(--text-muted); pointer-events: none; }
-.dm-select-caret { position: absolute; right: 13px; top: 50%; transform: translateY(-50%); width: 12px; height: 12px; color: var(--text-muted); pointer-events: none; }
+.dm-select > svg:first-child { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); width: 16px; height: 16px; color: var(--muted); pointer-events: none; }
+.dm-select-caret { position: absolute; right: 13px; top: 50%; transform: translateY(-50%); width: 12px; height: 12px; color: var(--muted); pointer-events: none; }
 .dm-select select {
   appearance: none; -webkit-appearance: none;
-  width: 100%; min-width: 0; min-height: 46px; padding: 10px 34px 10px 38px;
-  border: 1px solid var(--line-2); border-radius: 11px;
-  background: rgba(19, 19, 24, 0.9); color: var(--text);
-  font-family: var(--font-sans); font-size: 16px; /* 16px stops iOS zooming in */
+  width: 100%; min-width: 0; min-height: 48px; padding: 10px 34px 10px 38px;
+  border: 1px solid var(--line-strong); border-radius: 12px;
+  background: var(--surface); color: var(--ink);
+  font: inherit; font-size: 16px; /* 16px stops iOS zooming in */
   text-overflow: ellipsis; cursor: pointer;
-  transition: border-color 160ms var(--ease), box-shadow 160ms var(--ease);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
-.dm-select select:hover:not(:disabled) { border-color: rgba(244, 241, 234, 0.3); }
-.dm-select select:focus-visible { outline: none; border-color: var(--gold); box-shadow: 0 0 0 3px rgba(143, 169, 255, 0.18); }
+.dm-select select:hover:not(:disabled) { border-color: var(--ink); }
+.dm-select select:focus-visible { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .dm-select select:disabled { opacity: 0.5; cursor: not-allowed; }
-.dm-audio-note { color: rgba(244, 241, 234, 0.45); font-size: 0.8rem; line-height: 1.5; }
+.dm-audio-note { color: var(--faint); font-size: 13px; line-height: 1.5; }
 .dm-audio-ask {
-  justify-self: start; min-height: 40px; padding: 0 14px; border-radius: 10px;
-  border: 1px dashed var(--line-2); background: none; color: var(--gold);
-  font-family: var(--font-sans); font-size: 0.85rem; font-weight: 600; cursor: pointer;
-  transition: border-color 160ms var(--ease), background-color 160ms var(--ease);
+  justify-self: start; min-height: 40px; padding: 0 14px; border-radius: 999px;
+  border: 1px dashed var(--line-strong); background: none; color: var(--accent);
+  font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer;
+  transition: border-color 0.2s ease, background 0.2s ease;
 }
-.dm-audio-ask:hover:not(:disabled) { border-color: var(--gold); border-style: solid; background: rgba(143, 169, 255, 0.06); }
+.dm-audio-ask:hover:not(:disabled) { border-style: solid; border-color: var(--accent); background: var(--accent-soft); }
 .dm-audio-ask:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .dm-audio-tip {
   display: flex; gap: 10px; align-items: flex-start;
-  padding: 11px 13px; border-radius: 11px;
-  background: rgba(244, 241, 234, 0.035);
-  color: var(--text-muted); font-size: 0.82rem; line-height: 1.5;
+  padding: 11px 13px; border-radius: 12px;
+  background: color-mix(in srgb, var(--ink) 4%, transparent);
+  color: var(--muted); font-size: 13.5px; line-height: 1.5;
 }
-.dm-audio-tip svg { width: 18px; height: 18px; flex: none; color: var(--gold); margin-top: 1px; }
-@media (max-width: 640px) {
+.dm-audio-tip svg { width: 18px; height: 18px; flex: none; color: var(--accent); margin-top: 1px; }
+
+/* ── Broadcast desk preview (DeskPreview.tsx) ───────────────────────────── */
+/* A likeness of /speak for the closing screen, in the same tokens. Below ~760px
+   it is swiped, not reflowed: reflowing it would stop it looking like the thing
+   it is depicting. */
+.dp-figure { margin: 20px 0 0; }
+.dp-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; border-radius: 24px; }
+.dm-root .dp-card { min-width: 720px; padding: 0; overflow: hidden; font-size: 13px; }
+.dp-top { display: flex; align-items: center; gap: 12px; padding: 8px 18px; border-bottom: 1px solid var(--line); }
+.dp-title { font-size: 14px; font-weight: 600; color: var(--ink); }
+.dm-root .dp-stop { margin-left: auto; min-height: 36px; padding: 0 14px; font-size: 13px; }
+.dp-body { display: grid; grid-template-columns: 248px minmax(0, 1fr); }
+.dp-rail { display: flex; flex-direction: column; gap: 14px; padding: 16px 18px; border-right: 1px solid var(--line); }
+.dp-block { display: flex; flex-direction: column; gap: 7px; }
+.dp-block-head { display: flex; justify-content: space-between; gap: 8px; }
+.dp-label { font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--faint); }
+.dp-label-note { font-size: 12px; font-weight: 600; white-space: nowrap; }
+.dp-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; padding: 3px; border-radius: 10px; background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.dp-seg span { text-align: center; padding: 7px 6px; border-radius: 8px; color: var(--muted); font-weight: 600; font-size: 12.5px; }
+.dp-seg span.on { background: var(--surface); color: var(--ink); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12); }
+.dp-select, .dp-term { border: 1px solid var(--line-strong); border-radius: 10px; padding: 8px 12px; color: var(--ink); font-size: 13px; }
+.dp-meter { display: flex; align-items: flex-end; gap: 2px; height: 22px; }
+.dp-meter i { width: 4px; border-radius: 1px; background: var(--accent); opacity: 0.85; }
+.dp-meter-tag { margin-left: auto; align-self: center; font-size: 12px; font-weight: 600; }
+.dp-hint { font-size: 12.5px; line-height: 1.4; color: var(--faint); }
+.dp-link { font-family: var(--font-mono, monospace); font-size: 12px; color: var(--accent); overflow-wrap: anywhere; }
+.dp-main { display: flex; flex-direction: column; gap: 12px; padding: 16px 18px; min-width: 0; }
+.dp-stats { display: flex; gap: 28px; }
+.dp-stats > div { display: flex; flex-direction: column; gap: 4px; }
+.dp-stat { color: var(--ink); font-size: 15px; font-weight: 600; }
+.dp-feed { border-top: 1px solid var(--line); }
+.dp-cols, .dp-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.dp-cols { padding: 12px 0 8px; border-bottom: 1px solid var(--line); }
+.dp-pair { padding: 8px 0; border-bottom: 1px solid var(--line); }
+.dp-pair:last-child { border-bottom: 0; }
+.dp-ko { color: var(--muted); line-height: 1.5; }
+.dp-en { color: var(--ink); line-height: 1.5; }
+.dp-caption { margin: 14px 2px 0; font-size: 14px; line-height: 1.55; color: var(--muted); max-width: 62ch; }
+
+/* ── Phones and narrow windows ──────────────────────────────────────────── */
+@media (max-width: 860px) {
+  .dm-deck { grid-template-columns: 1fr; }
+  .dm-root .dm-qr { grid-template-columns: 1fr; justify-items: start; }
+  .dm-end .dm-actions { flex-direction: column; }
+  .dm-end .dm-actions .v2-btn { width: 100%; }
+}
+@media (max-width: 560px) {
+  .dm-main { padding-top: 20px; padding-bottom: 56px; }
+  .dm-head h1 { font-size: 32px; }
+  .dm-pew .v2-try-visual { min-height: 0; }
+  .dm-captions { max-height: 60vh; }
+  .dm-root .dm-controls { padding: 18px 16px; }
+  .dm-root .dm-qr { padding: 18px 16px; }
+  .dm-live-head .dm-left { margin-left: 0; width: 100%; }
   .dm-audio-fields { grid-template-columns: 1fr; }
   .dm-audio-sum { display: none; }
   .dm-audio-ask { justify-self: stretch; min-height: 44px; }
 }
-.dm-audio-sep { margin: 0 8px; opacity: 0.6; }
-/* Shown when the browser blocks the sample's autoplay: inside the card, above
-   the captions, where the visitor is already looking. */
-.dm-tap {
-  display: flex; align-items: center; gap: 10px; width: calc(100% - 2 * clamp(16px, 3.5vw, 24px));
-  margin: 14px clamp(16px, 3.5vw, 24px) 0; min-height: 48px; padding: 10px 14px;
-  border: 1px solid rgba(143, 169, 255, 0.4); border-radius: 12px;
-  background: rgba(143, 169, 255, 0.08); color: var(--text);
-  font-family: var(--font-sans); font-size: 0.9rem; text-align: left; cursor: pointer;
-  transition: background-color 160ms var(--ease);
+@media (prefers-reduced-motion: reduce) {
+  .dm-cap, .dm-spin, .dm-audio-panel { animation: none; }
 }
-.dm-tap:hover { background: rgba(143, 169, 255, 0.14); }
-.dm-tap:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.dm-tap svg { width: 18px; height: 18px; color: var(--gold); flex: none; }
-.dm-tap strong { color: var(--gold); font-weight: 600; }
-/* Narrow phones: status and timer share the header row, and the three audio
-   toggles share one row of equal buttons. */
-@media (max-width: 420px) {
-  .dm-dir { display: none; }
-  .dm-toggles { width: 100%; flex-wrap: nowrap; }
-  .dm-voice { flex: 1 1 0; justify-content: center; padding: 0 8px; min-width: 0; }
-  .dm-hide-sm { display: none; }
-  .dm-qr { justify-content: center; }
-}
-/* Says up front where the demo works best: speaking into a computer while the
-   phone is the listener. */
-.dm-desktop {
-  display: flex; align-items: flex-start; gap: 10px;
-  margin-top: 18px; padding: 11px 14px; max-width: 54ch;
-  border: 1px solid var(--line); border-radius: 12px;
-  background: rgba(244, 241, 234, 0.03);
-  color: var(--text-muted); font-size: 0.88rem; line-height: 1.5;
-}
-.dm-desktop svg { width: 19px; height: 19px; flex: none; color: var(--gold); margin-top: 1px; }
-.dm-desktop strong { color: var(--text); font-weight: 600; }
