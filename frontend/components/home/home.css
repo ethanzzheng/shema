@@ -87,23 +87,24 @@
    scroll container and silently disables position: sticky for the nav.
    clip prevents sideways scroll the same way without creating one. */
 html:has(.v2), body:has(.v2) { overflow-x: clip; }
+/* Cobalt (2026-12): black-and-white neutrals and one blue. Light first, dark below. */
 .v2 {
-  --bg: #F6F6F4;
+  --bg: #F7F7F7;
   --surface: #FFFFFF;
-  --ink: #15171A;
-  --muted: #565B63;
-  --faint: #7D828A;
-  --line: rgba(21, 23, 26, 0.1);
-  --line-strong: rgba(21, 23, 26, 0.18);
-  --accent: #7A5C22;
-  --brand: #8A6A2C; /* --gold-ink: the gold that holds contrast on a light ground */
-  --accent-soft: rgba(122, 92, 34, 0.1);
-  --live: #2F7D58;
-  --on-ink: #F6F6F4;
+  --ink: #111111;
+  --muted: #555555;
+  --faint: #6F6F6F;
+  --line: rgba(17, 17, 17, 0.1);
+  --line-strong: rgba(17, 17, 17, 0.2);
+  --accent: #1F3FCC;
+  --brand: #1F3FCC;
+  --accent-soft: rgba(31, 63, 204, 0.09);
+  --live: #1F3FCC; /* one hue: the live dot is the accent */
+  --on-ink: #FFFFFF;
   --danger: #B3261E;
-  --shadow: 0 1px 2px rgba(21, 23, 26, 0.04), 0 24px 60px -24px rgba(21, 23, 26, 0.18);
-  --paper: #EDE7D9; /* the drawings' own paper colour */
-  --plate-filter: none;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 24px 60px -24px rgba(0, 0, 0, 0.16);
+  --paper: #ECECEC; /* the drawings' cream paper, greyed with them by --plate-filter */
+  --plate-filter: saturate(0);
   --gutter: clamp(16px, 5vw, 56px);
   background: var(--bg);
   color: var(--ink);
@@ -114,23 +115,30 @@ html:has(.v2), body:has(.v2) { overflow-x: clip; }
 }
 @media (prefers-color-scheme: dark) {
   .v2 {
-    --bg: #121316;
-    --surface: #1B1D21;
-    --ink: #ECECE9;
-    --muted: #A6AAB1;
-    --faint: #80858D;
+    --bg: #0E0E0F;
+    --surface: #171718;
+    --ink: #F2F2F2;
+    --muted: #A3A3A3;
+    --faint: #838383;
     --line: rgba(255, 255, 255, 0.1);
     --line-strong: rgba(255, 255, 255, 0.2);
-    --accent: #DCBB79;
-    --brand: #C8A25E; /* --gold, as on /demo */
-    --accent-soft: rgba(220, 187, 121, 0.12);
-    --live: #8FD0AE;
-    --on-ink: #121316;
+    --accent: #8FA9FF;
+    --brand: #8FA9FF;
+    --accent-soft: rgba(143, 169, 255, 0.13);
+    --live: #8FA9FF;
+    --on-ink: #0E0E0F;
     --danger: #F2B8B5;
-    --shadow: 0 24px 60px -24px rgba(0, 0, 0, 0.6);
+    --shadow: 0 24px 60px -24px rgba(0, 0, 0, 0.65);
     /* The homepage's trick: the drawings read as chalk on a dark ground. */
-    --plate-filter: invert(1) hue-rotate(180deg) brightness(0.92);
+    --plate-filter: saturate(0) invert(1) brightness(0.92);
   }
+}
+/* The page behind .v2 (globals.css paints it night). Safari tints the strip
+   around its address bar, and shows the overscroll, from this colour, so it
+   matches --bg above or a light page gets a dark bar. */
+body:has(.v2) { background: #F7F7F7; }
+@media (prefers-color-scheme: dark) {
+  body:has(.v2) { background: #0E0E0F; }
 }
 .v2 ::selection { background: var(--accent-soft); }
 /* Korean wraps between words, not inside them (못했 / 습니다). */
@@ -155,7 +163,7 @@ html:has(.v2), body:has(.v2) { overflow-x: clip; }
   -webkit-backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--line);
 }
-/* The site-wide mark, as on /demo: gold cross, spaced mono caps. */
+/* The site-wide mark: the cross in the accent, spaced mono caps. */
 .v2-brand { min-height: 44px; display: inline-flex; align-items: center; gap: 8px; color: var(--brand); text-decoration: none; }
 .v2 a.v2-brand, .v2-foot-brand .v2-brand { color: var(--brand); }
 .v2-brand-name { font-family: var(--font-mono, monospace); font-size: 11px; letter-spacing: 0.24em; text-transform: uppercase; }
@@ -443,7 +451,7 @@ html:has(.v2), body:has(.v2) { overflow-x: clip; }
 /* drawings, framed as plates */
 .v2-plate { margin: 0; background: var(--paper); border-radius: 20px; overflow: hidden; filter: var(--plate-filter); }
 .v2-plate img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.v2-plate-listener { margin-top: 28px; aspect-ratio: 16 / 10; filter: none; } /* the figure's filled shapes read as a photo negative when inverted */
+.v2-plate-listener { margin-top: 28px; aspect-ratio: 16 / 10; filter: saturate(0); } /* its filled shapes read as a photo negative when inverted, so it only loses the paper's cream */
 .v2-plate-listener img { object-position: center 60%; }
 .v2-plate-cap { display: inline-flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 14px; color: var(--muted); }
 .v2-plate-cap svg { color: var(--accent); }
@@ -538,7 +546,7 @@ select.v2-input { appearance: none; background-image: linear-gradient(45deg, tra
 .v2-input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .v2-input.invalid { border-color: var(--danger); }
 
-/* The form sits on a card with a faint gold wash at the top edge. */
+/* The form sits on a card with a faint accent wash at the top edge. */
 .v2-form-card {
   position: relative;
   background:

@@ -24,10 +24,13 @@
   --rule: rgba(27, 27, 24, 0.10);
   --rule-2: rgba(27, 27, 24, 0.14);
   --rule-3: rgba(27, 27, 24, 0.18);
-  --gold: #C8A25E;
-  --gold-hover: #DCBB79;
-  --gold-ink: #8A6A2C;
-  --gold-link-hover: #B08A3F;
+  /* Named for the original palette; since the 2026-12 cobalt scheme these are
+     the blue accent on a dark ground (gold, gold-hover) and on a light one
+     (gold-ink, gold-link-hover). */
+  --gold: #8FA9FF;
+  --gold-hover: #A9BEFF;
+  --gold-ink: #1F3FCC;
+  --gold-link-hover: #3B5BE0;
   --night: #131318;
   --night-2: #2A2A32;
   --cream: #F4F1EA;

@@ -7,7 +7,11 @@
  * congregants open on a phone in a pew.
  */
 
+import type { Viewport } from 'next';
 import { ClerkProvider } from '@clerk/nextjs';
+
+// The demo is always dark, whatever the phone's setting.
+export const viewport: Viewport = { themeColor: '#131318' };
 
 export default function DemoLayout({ children }: { children: React.ReactNode }) {
   const publishableKey = process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY;
@@ -28,7 +32,7 @@ export default function DemoLayout({ children }: { children: React.ReactNode }) 
       afterSignOutUrl="/demo"
       appearance={{
         variables: {
-          colorPrimary: '#C8A25E',
+          colorPrimary: '#8FA9FF',
           colorBackground: '#17171A',
           colorText: '#F4F1EA',
           colorInputBackground: 'rgba(244,241,234,0.04)',

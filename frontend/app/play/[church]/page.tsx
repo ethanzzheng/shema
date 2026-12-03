@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import KioskView from '@/components/KioskView';
 import { normalizeChurchSlug, churchDisplayName } from '@/lib/slug';
 
@@ -9,6 +9,9 @@ export function generateMetadata({ params }: { params: { church: string } }): Me
   const name = churchDisplayName(normalizeChurchSlug(decodeURIComponent(params.church)));
   return { title: name ? `${name} — Kiosk Output` : 'Shema — Kiosk Output' };
 }
+
+// The kiosk is always dark (app.css .ap-kiosk).
+export const viewport: Viewport = { themeColor: '#0E0F11' };
 
 // Single-device kiosk output: one laptop plugged into the church's receiver
 // system via headphone/line-out. See components/KioskView.tsx.

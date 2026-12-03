@@ -50,7 +50,12 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: '#131318',
+  // The browser bars follow the page's light or dark ground (.v2 --bg).
+  // The demo and the kiosk are always dark and set their own.
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#F7F7F7' },
+    { media: '(prefers-color-scheme: dark)', color: '#0E0E0F' },
+  ],
   width: 'device-width',
   initialScale: 1,
 };
