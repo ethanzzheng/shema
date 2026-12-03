@@ -7,7 +7,8 @@ import { AudioStreamPlayer, base64ToBytes } from '@/lib/audio-stream';
 import { getBackendWsUrl } from '@/lib/backend-config';
 import { churchDisplayName } from '@/lib/slug';
 import { CaretDown, CaretRight, Pause, Play, SpeakerHigh } from '@phosphor-icons/react';
-import { Seg } from '@/components/app/chrome';
+import { Seg, Switch } from '@/components/app/chrome';
+import { applyTheme, readTheme, saveTheme, type Theme } from '@/lib/theme';
 import '@/components/app/listener.css';
 
 /**
@@ -153,8 +154,17 @@ export default function ListenerView({ church }: { church: string }) {
   // brisk playback distracting). Persisted per device.
   const [autoCatchUp, setAutoCatchUp] = useState(true);
   const autoCatchUpRef = useRef(true);
-  // The voice / catch-up controls are for troubleshooting; folded by default.
+  // Options (dark mode, voice, catch-up) are folded by default.
   const [optionsOpen, setOptionsOpen] = useState(false);
+  // Light or dark, remembered on this phone. The listen layout has already
+  // applied the remembered choice; this keeps the switch in step with it.
+  const [theme, setTheme] = useState<Theme>('light');
+  useEffect(() => setTheme(readTheme()), []);
+  const changeTheme = (t: Theme) => {
+    setTheme(t);
+    applyTheme(t);
+    saveTheme(t);
+  };
 
   const wsRef = useRef<WsClient | null>(null);
   const streamRef = useRef<AudioStreamPlayer | null>(null); // MSE progressive player (primary)
@@ -787,7 +797,7 @@ export default function ListenerView({ church }: { church: string }) {
           </div>
         )}
 
-        {/* Footer — pause, output language, caption size, audio options.
+        {/* Footer — pause, output language, caption size, options.
             Every control ≥44px: the audience is older congregants on phones. */}
         {audioStarted && (
           <footer className="ap-player ls-player">
@@ -818,12 +828,17 @@ export default function ListenerView({ church }: { church: string }) {
               </div>
             </div>
 
-            {/* Audio source + catch-up — tucked away; only for troubleshooting */}
+            {/* Dark mode, then the voice and catch-up controls, which are only
+                for troubleshooting. Tucked away. */}
             <button type="button" className="ap-opts-toggle" aria-expanded={optionsOpen} onClick={() => setOptionsOpen((o) => !o)}>
-              {optionsOpen ? <CaretDown aria-hidden /> : <CaretRight aria-hidden />} Audio options
+              {optionsOpen ? <CaretDown aria-hidden /> : <CaretRight aria-hidden />} Options
             </button>
             {optionsOpen && (
               <div className="ap-opts">
+                <div className="ap-opts-row">
+                  <span>Dark mode</span>
+                  <Switch label="Dark mode" checked={theme === 'dark'} onChange={(on) => changeTheme(on ? 'dark' : 'light')} />
+                </div>
                 <Seg<TtsMode>
                   label="Voice"
                   value={ttsMode}

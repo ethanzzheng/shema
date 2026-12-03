@@ -113,11 +113,13 @@ html:has(.v2), body:has(.v2) { overflow-x: clip; }
   /* clip, not hidden: hidden makes this a scroll container and the sticky nav stops sticking. */
   overflow-x: clip;
 }
+/* Dark, two ways in. The device's dark setting, unless the page is always light
+   (.v2-light: the marketing pages) or the listener's switch has pinned it light;
+   or that switch has pinned it dark. The switch rides on <html data-theme>
+   (lib/theme.ts). The two token blocks must stay identical. :where keeps every
+   selector at one class, so the kiosk's own token block still wins. */
 @media (prefers-color-scheme: dark) {
-  /* The device's dark setting, unless the page is always light (.v2-light: the
-     marketing pages). :where keeps this at one class, so the kiosk's own token
-     block still wins. */
-  .v2:where(:not(.v2-light)) {
+  :where(:root:not([data-theme='light'])) .v2:where(:not(.v2-light)) {
     --bg: #0E0E0F;
     --surface: #171718;
     --ink: #F2F2F2;
@@ -136,15 +138,32 @@ html:has(.v2), body:has(.v2) { overflow-x: clip; }
     --plate-filter: saturate(0) invert(1) brightness(0.92);
   }
 }
+:where(:root[data-theme='dark']) .v2:where(:not(.v2-light)) {
+  --bg: #0E0E0F;
+  --surface: #171718;
+  --ink: #F2F2F2;
+  --muted: #A3A3A3;
+  --faint: #838383;
+  --line: rgba(255, 255, 255, 0.1);
+  --line-strong: rgba(255, 255, 255, 0.2);
+  --accent: #8FA9FF;
+  --brand: #8FA9FF;
+  --accent-soft: rgba(143, 169, 255, 0.13);
+  --live: #8FA9FF;
+  --on-ink: #0E0E0F;
+  --danger: #F2B8B5;
+  --shadow: 0 24px 60px -24px rgba(0, 0, 0, 0.65);
+  --plate-filter: saturate(0) invert(1) brightness(0.92);
+}
 /* The page behind .v2 (globals.css paints it night). Safari tints the strip
    around its address bar, and shows the overscroll, from this colour, so it
-   matches --bg above or a light page gets a dark bar. */
+   matches --bg above or a light page gets a dark bar. Same two ways into dark
+   as above; the marketing pages (.v2-light) stay light whatever the device. */
 body:has(.v2) { background: #F7F7F7; }
 @media (prefers-color-scheme: dark) {
-  body:has(.v2) { background: #0E0E0F; }
+  :where(:root:not([data-theme='light'])) body:has(.v2:where(:not(.v2-light))) { background: #0E0E0F; }
 }
-/* The marketing pages are always light, whatever the device prefers. */
-body:has(.v2-light) { background: #F7F7F7; }
+:where(:root[data-theme='dark']) body:has(.v2:where(:not(.v2-light))) { background: #0E0E0F; }
 .v2 ::selection { background: var(--accent-soft); }
 /* Korean wraps between words, not inside them (못했 / 습니다). */
 .v2 [lang='ko'] { word-break: keep-all; overflow-wrap: anywhere; }

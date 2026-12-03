@@ -50,8 +50,10 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  // The browser bars follow the page's light or dark ground (.v2 --bg).
-  // The demo and the kiosk are always dark and set their own.
+  // The browser bars follow the page's light or dark ground (.v2 --bg). Pages
+  // with a fixed ground set their own: the marketing pages and the demo are
+  // always light, the kiosk always dark, and the listener's switch pins either
+  // (lib/theme.ts rewrites these metas).
   themeColor: [
     { media: '(prefers-color-scheme: light)', color: '#F7F7F7' },
     { media: '(prefers-color-scheme: dark)', color: '#0E0E0F' },
@@ -66,7 +68,9 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en">
+    // suppressHydrationWarning: the listener's theme boot script puts
+    // data-theme on <html> before React runs (app/listen/layout.tsx).
+    <html lang="en" suppressHydrationWarning>
       <body className={`${display.variable} ${mono.variable} ${sans.variable} ${serifKr.variable}`}>
         <RegisterSW />
         {children}

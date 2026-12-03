@@ -143,3 +143,19 @@ export function Seg<T extends string>({ value, options, onChange, label, disable
     </div>
   );
 }
+
+/** One on/off setting as a switch: the knob sits to the right when it is on. */
+export function Switch({ checked, onChange, label }: { checked: boolean; onChange: (on: boolean) => void; label: string }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      className={`ap-switch${checked ? ' on' : ''}`}
+      onClick={() => onChange(!checked)}
+    >
+      <span className="ap-switch-knob" aria-hidden />
+    </button>
+  );
+}
