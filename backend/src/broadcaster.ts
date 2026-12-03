@@ -39,6 +39,7 @@ import { detectReferenceZh } from './scripture-zh';
 import { keepReadingZh } from './verse-match-zh';
 import { OrderedEmitter } from './ordered-emitter';
 import { TtsPipeline } from './tts-pipeline';
+import { respellForSpeech } from './speech-spelling';
 import {
   Direction,
   getDirectionConfig,
@@ -342,14 +343,18 @@ export function handleBroadcasterConnection(ws: WebSocket, session: Session): vo
   const ttsPipeline = new TtsPipeline<TtsJob>({
     prefetch: 2,
     synth: (text, onChunk) => {
+      // The congregation reads the written form; the voice is handed the
+      // spoken one (speech-spelling.ts). English output only.
+      const spoken = getDirectionConfig(session.direction).targetLang === 'en' ? respellForSpeech(text) : text;
+      if (spoken !== text) console.log(`[tts] spoken spelling: "${text.slice(0, 60)}" → "${spoken.slice(0, 60)}"`);
       const prev = lastSynthText;
-      lastSynthText = text;
+      lastSynthText = spoken;
       // Short lines are held and level-checked before release; long ones
       // stream straight through. See synthesiseStreamLevelled.
-      return tts.synthesiseStreamLevelled(text, onChunk, 8000, prev, ({ meanGain, steps }) => {
+      return tts.synthesiseStreamLevelled(spoken, onChunk, 8000, prev, ({ meanGain, steps }) => {
         quietClipsRaised++;
         console.log(
-          `[tts] clip came back under-driven (mean gain ${meanGain.toFixed(1)}), raised ${steps} steps: "${text.slice(0, 40)}"`,
+          `[tts] clip came back under-driven (mean gain ${meanGain.toFixed(1)}), raised ${steps} steps: "${spoken.slice(0, 40)}"`,
         );
       });
     },
