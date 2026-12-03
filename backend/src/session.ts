@@ -173,6 +173,7 @@ export class Session {
 
   removeListener(ws: WebSocket): void {
     this.listenerProgress.delete(ws);
+    this.skippingAudio.delete(ws);
     if (this.listeners.delete(ws)) this.notifyListenerCount();
   }
 
@@ -238,13 +239,46 @@ export class Session {
    */
   broadcast(payload: unknown): void {
     const msg = JSON.stringify(payload);
+    const p = payload as { type?: unknown; seq?: unknown };
+    const audio = p.type === 'audio_start' || p.type === 'audio_chunk' || p.type === 'audio_end';
     for (const ws of this.listeners) {
       if (ws.readyState === WebSocket.OPEN) {
+        if (audio && this.skipAudio(ws, p.type as string, p.seq)) continue;
         ws.send(msg);
       } else {
         this.listeners.delete(ws);
       }
     }
+  }
+
+  // ── Listeners that stop reading ────────────────────────────────────────────
+  // A phone that freezes the page (an iPhone switched to another app) keeps its
+  // socket open but stops reading it. Everything sent meanwhile used to queue
+  // here, and when the listener came back the whole backlog arrived at once:
+  // minutes of old sermon audio, played in full before anything live. Past a
+  // limit, a listener's next sentences are skipped whole, audio only (text
+  // still goes, so the captions stay complete), until its socket drains. A
+  // listener that is keeping up never comes near the limit, and gets exactly
+  // what it got before.
+  /** About 12s of sermon audio as base64 JSON (128 kbps MP3). */
+  static readonly LISTENER_AUDIO_BACKLOG_BYTES = 256 * 1024;
+  /** The seq whose audio each backed-up listener is skipping. */
+  private skippingAudio = new Map<WebSocket, unknown>();
+
+  private skipAudio(ws: WebSocket, type: string, seq: unknown): boolean {
+    if (type === 'audio_start') {
+      // Decided per sentence, never mid-sentence: a clip is sent whole or not at all.
+      if (ws.bufferedAmount > Session.LISTENER_AUDIO_BACKLOG_BYTES) {
+        if (!this.skippingAudio.has(ws)) {
+          console.warn(`[Session] room "${this.roomId}": a listener stopped reading; skipping its audio until it catches up`);
+        }
+        this.skippingAudio.set(ws, seq);
+        return true;
+      }
+      this.skippingAudio.delete(ws);
+      return false;
+    }
+    return this.skippingAudio.has(ws) && this.skippingAudio.get(ws) === seq;
   }
 
   /**

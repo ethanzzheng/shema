@@ -252,3 +252,68 @@ test('a backlog is never delayed to insert a runway', async () => {
   sim.clock.advance(2000, 20, () => sim.el.tick(0.02));
   assert.equal(p.leadIns, 0, 'padded ahead of a backlog — speech would be delayed');
 });
+
+// ── Coming back from another app (iPhone) ────────────────────────────────────
+
+test('a rebuilt player keeps the element the first tap unlocked', async () => {
+  // iOS unlocks playback per element, on a tap. A rebuild that made a new
+  // Audio() was refused, and the sermon went silent with the page still live.
+  const sim = await makePlayer();
+  const mod = await import(`../lib/audio-stream?t=${Date.now()}`);
+  const heardByOld: number[] = [];
+  (sim.player as unknown as { onSeqPlaying: (s: number) => void }).onSeqPlaying = (s) => heardByOld.push(s);
+  const first = (sim.player as unknown as { element: unknown }).element;
+  sim.player.stop();
+
+  const g = globalThis as unknown as { Audio: unknown };
+  const RealAudio = g.Audio;
+  let constructed = 0;
+  g.Audio = class { constructor() { constructed++; throw new Error('must not build a new element'); } };
+  try {
+    const next = new mod.AudioStreamPlayer();
+    next.start(first);
+    assert.equal(constructed, 0, 'a new element was created; iOS refuses to play it without a tap');
+    assert.equal(next.element, first);
+    // The stopped player's listeners are gone from the shared element.
+    sim.el.emit('timeupdate');
+    assert.deepEqual(heardByOld, []);
+    next.stop();
+  } finally {
+    g.Audio = RealAudio;
+  }
+});
+
+test('a refused play() is reported, and cleared once audio plays', async () => {
+  const sim = await makePlayer();
+  const states: boolean[] = [];
+  (sim.player as unknown as { onPlayBlocked: (b: boolean) => void }).onPlayBlocked = (b) => states.push(b);
+  sim.el.paused = true;
+  sim.el.play = () => Promise.reject(Object.assign(new Error('blocked'), { name: 'NotAllowedError' }));
+  (sim.player as unknown as { nudge(): void }).nudge();
+  (sim.player as unknown as { nudge(): void }).nudge();
+  await new Promise((r) => setImmediate(r));
+  assert.deepEqual(states, [true], 'a refusal must be reported once, not per attempt');
+  sim.el.emit('playing');
+  assert.deepEqual(states, [true, false]);
+});
+
+test('an interrupted play() is not mistaken for a refusal', async () => {
+  const sim = await makePlayer();
+  const states: boolean[] = [];
+  (sim.player as unknown as { onPlayBlocked: (b: boolean) => void }).onPlayBlocked = (b) => states.push(b);
+  sim.el.paused = true;
+  sim.el.play = () => Promise.reject(Object.assign(new Error('interrupted'), { name: 'AbortError' }));
+  (sim.player as unknown as { nudge(): void }).nudge();
+  await new Promise((r) => setImmediate(r));
+  assert.deepEqual(states, []);
+});
+
+test('returning to the page restarts playback without skipping or rewinding', async () => {
+  const sim = await makePlayer();
+  playSermon(sim, 2);
+  sim.el.pause(); // the OS paused us while away
+  const seeksBefore = sim.el.seeks.length;
+  (sim.player as unknown as { nudge(): void }).nudge();
+  assert.equal(sim.el.paused, false);
+  assert.equal(sim.el.seeks.length, seeksBefore, 'coming back moved the playhead');
+});

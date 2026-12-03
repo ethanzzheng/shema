@@ -146,6 +146,7 @@ export class FakeAudio extends Emitter {
     return Promise.resolve();
   }
   setAttribute(): void {}
+  removeAttribute(): void {}
   play(): Promise<void> {
     this.paused = false;
     return Promise.resolve();

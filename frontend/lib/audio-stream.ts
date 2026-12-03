@@ -119,6 +119,14 @@ export class AudioStreamPlayer {
   // REBUILD the whole player.
   /** Fired once when the stream is unrecoverably stalled. */
   onStalled: (() => void) | null = null;
+  /**
+   * The browser refused to play (true) or playback started (false). iOS
+   * refuses play() without a tap on an element that was never tapped, so the
+   * owner shows a tap button instead of a silent page that still says "live".
+   */
+  onPlayBlocked: ((blocked: boolean) => void) | null = null;
+  /** Listeners this player attached to the element; removed on stop(). */
+  private elListeners: [string, () => void][] = [];
   /** Listener opt-out for automatic catch-up speed (rate pins to 1.0). */
   catchUpEnabled = true;
   /**
@@ -227,7 +235,7 @@ export class AudioStreamPlayer {
     if (ahead > 0.25 && this.wantPlaying && !el.paused) {
       if (el.currentTime === this.lastProgressTime) {
         this.stallTicks++;
-        if (this.stallTicks === 2) el.play().catch(() => {});
+        if (this.stallTicks === 2) this.tryPlay();
         if (this.stallTicks >= 4) return this.fatal('playhead frozen with buffered audio');
       } else {
         this.stallTicks = 0;
@@ -271,15 +279,27 @@ export class AudioStreamPlayer {
     return mediaSourceClass() !== null;
   }
 
-  /** Must be called from a user gesture so autoplay is unlocked. */
-  start(): void {
+  /** The element playing this stream; pass it to the next player's start(). */
+  get element(): HTMLAudioElement | null {
+    return this.audioEl;
+  }
+
+  /**
+   * The first start must run inside a user gesture so autoplay is unlocked.
+   *
+   * A rebuild should pass the previous player's element. iOS unlocks playback
+   * per element, on a tap: a fresh Audio() made later, e.g. when the listener
+   * comes back from another app, is refused, and the sermon went silent while
+   * the page still said "live". The same element with a new source plays.
+   */
+  start(reuse?: HTMLAudioElement | null): void {
     if (this.active) return;
     const MS = mediaSourceClass();
     if (!MS) return;
     this.active = true;
     this.wantPlaying = true;
 
-    this.audioEl = new Audio();
+    this.audioEl = reuse ?? new Audio();
     this.audioEl.autoplay = true;
     this.audioEl.volume = this.volume;
     this.audioEl.muted = this.muted;
@@ -311,18 +331,19 @@ export class AudioStreamPlayer {
     // 'waiting' means the buffer ran dry. With the fill running this should be
     // rare; it is kept purely as a signal (nothing seeks on it any more) and
     // as a prompt to top up immediately rather than wait for the next tick.
-    this.audioEl.addEventListener('waiting', () => {
+    this.listen('waiting', () => {
       this.starved = true;
       this.underruns++;
       this.topUpSilence();
     });
-    this.audioEl.addEventListener('playing', () => {
+    this.listen('playing', () => {
       this.starved = false;
+      this.setBlocked(false);
     });
     // Report which sentence the playhead is inside (fires ~4x/second).
     // Also the primary fill driver: a media event, so unlike a timer it keeps
     // firing at full rate while the tab is hidden and audio is playing.
-    this.audioEl.addEventListener('timeupdate', () => {
+    this.listen('timeupdate', () => {
       this.topUpSilence();
       if (this.audioEl) {
         const now = this.audioEl.currentTime;
@@ -359,16 +380,51 @@ export class AudioStreamPlayer {
     try {
       const el = this.audioEl as unknown as HTMLElement;
       el.setAttribute('style', 'position:fixed;width:1px;height:1px;opacity:0;pointer-events:none');
-      document.body.appendChild(el);
+      if (!el.parentNode) document.body.appendChild(el);
     } catch {
       /* SSR or a detached document — playback works either way */
     }
     this.startedAtMs = Date.now();
     this.lastTickAt = Date.now();
     this.healthTimer = setInterval(() => this.checkHealth(), 1500);
-    this.audioEl.play().catch(() => {});
+    this.tryPlay();
     // Debug handle for live diagnosis (harmless; not part of any API).
     (window as unknown as Record<string, unknown>).__shemaStream = this;
+  }
+
+  private listen(type: string, fn: () => void): void {
+    this.audioEl?.addEventListener(type, fn);
+    this.elListeners.push([type, fn]);
+  }
+
+  /** play(), reporting a refusal so the owner can ask for a tap. */
+  private tryPlay(): void {
+    const el = this.audioEl;
+    if (!el) return;
+    el.play().catch((e: unknown) => {
+      // AbortError is a pause() or new source interrupting a pending play: normal.
+      if ((e as DOMException)?.name === 'NotAllowedError' && this.wantPlaying && this.audioEl === el) {
+        this.setBlocked(true);
+      }
+    });
+  }
+
+  private blocked = false;
+  private setBlocked(b: boolean): void {
+    if (b === this.blocked) return;
+    this.blocked = b;
+    if (b) console.warn('[AudioStream] play() refused without a tap');
+    this.onPlayBlocked?.(b);
+  }
+
+  /** Start playing again if something paused us, without skipping ahead. */
+  nudge(): void {
+    if (this.wantPlaying && this.audioEl?.paused) this.tryPlay();
+  }
+
+  /** Seconds the playhead has played (media time); for spotting a frozen player. */
+  get playheadSeconds(): number {
+    return this.audioEl?.currentTime ?? 0;
   }
 
   private onSourceOpen = (): void => {
@@ -491,7 +547,7 @@ export class AudioStreamPlayer {
 
     // Resume only if WE want playback. Resuming on any paused element would
     // undo a lock-screen or OS pause on the very next chunk.
-    if (this.wantPlaying && this.audioEl && this.audioEl.paused) this.audioEl.play().catch(() => {});
+    if (this.wantPlaying && this.audioEl && this.audioEl.paused) this.tryPlay();
   };
 
   /**
@@ -591,6 +647,8 @@ export class AudioStreamPlayer {
       /* ignore */
     }
     if (this.audioEl) {
+      for (const [type, fn] of this.elListeners) this.audioEl.removeEventListener(type, fn);
+      this.elListeners = [];
       this.audioEl.pause();
       this.audioEl.removeAttribute('src');
       this.audioEl.load();
@@ -628,7 +686,7 @@ export class AudioStreamPlayer {
     }
     this.rateTarget = 1.0;
     el.playbackRate = 1.0;
-    el.play().catch(() => {});
+    this.tryPlay();
   }
 
   /** Output volume, 0–1. Applies immediately and to future start() calls. */
@@ -665,7 +723,7 @@ export class AudioStreamPlayer {
   resume(): void {
     this.wantPlaying = true;
     this.jumpToLive();
-    this.audioEl?.play().catch(() => {});
+    this.tryPlay();
   }
 
   /**

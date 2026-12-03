@@ -10,6 +10,12 @@ import { CaretDown, CaretRight, Pause, Play, SpeakerHigh } from '@phosphor-icons
 import { Seg } from '@/components/app/chrome';
 import '@/components/app/listener.css';
 
+/**
+ * When a page the phone froze comes back, audio queued beyond the normal
+ * sub-second lead was meant for minutes ago: skip it.
+ */
+const STALE_BACKLOG_SEC = 3;
+
 /** Fastest automatic catch-up: Korean output plays near normal speed. */
 function maxRateFor(direction: string): number {
   return direction === 'en-ko' ? 1.05 : 1.15;
@@ -167,11 +173,15 @@ export default function ListenerView({ church }: { church: string }) {
     programmaticScrollRef.current = true;
     const el = spokenSeq > 0 ? container.querySelector(`[data-seq="${spokenSeq}"]`) : null;
     if (el) {
-      (el as HTMLElement).scrollIntoView({ block: 'center' });
+      // Centre the line by scrolling the transcript only. scrollIntoView also
+      // scrolls the page, which on iOS pushed the church-name bar off the top.
+      const c = container.getBoundingClientRect();
+      const r = (el as HTMLElement).getBoundingClientRect();
+      container.scrollTop += r.top - c.top - (c.height - r.height) / 2;
     } else {
       container.scrollTop = container.scrollHeight;
     }
-    // scrollIntoView fires the scroll handler asynchronously
+    // The scroll handler fires asynchronously
     setTimeout(() => { programmaticScrollRef.current = false; }, 50);
   }, [spokenSeq]);
 
@@ -300,6 +310,11 @@ export default function ListenerView({ church }: { church: string }) {
   // we assume the OS revoked autoplay and surface the tap gate again.
   const pendingRebuildRef = useRef(false);
   const rebuildsRef = useRef<{ n: number; at: number }>({ n: 0, at: 0 });
+  // The element the first tap unlocked. Every rebuild reuses it, because iOS
+  // refuses to start a new one without another tap.
+  const audioElRef = useRef<HTMLAudioElement | null>(null);
+  // The browser refused to play anyway: show a tap button, never a silent "Live".
+  const [needsTap, setNeedsTap] = useState(false);
 
   const buildStream = useCallback(function build(): void {
     const s = new AudioStreamPlayer();
@@ -332,9 +347,11 @@ export default function ListenerView({ church }: { church: string }) {
       console.warn('[Listener] audio pipeline stalled — rebuilding player');
       build();
     };
+    s.onPlayBlocked = setNeedsTap;
     s.catchUpEnabled = autoCatchUpRef.current;
     s.maxCatchUpRate = maxRateFor(directionRef.current);
-    s.start();
+    s.start(audioElRef.current);
+    audioElRef.current = s.element;
     if (pausedRef.current) s.pause();
     streamRef.current = s;
   }, [onSeqPlaying]);
@@ -342,10 +359,23 @@ export default function ListenerView({ church }: { church: string }) {
   // Returning to a visible page is when deferred recovery can safely happen:
   // rebuilding needs a document that is allowed to play audio, and a page that
   // was frozen may also be holding a zombie socket that never fired 'close'.
+  //
+  // Coming back from another app has three ways to go wrong, all seen on an
+  // iPhone: the player died, the socket died without saying so, or the phone
+  // froze the page while audio kept being queued for it, which then arrives
+  // all at once and plays minutes late.
   useEffect(() => {
     if (!audioStarted) return;
-    const onVisible = () => {
-      if (document.visibilityState !== 'visible') return;
+    let hiddenAt = 0;
+    let playheadAtHide = 0;
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') {
+        hiddenAt = Date.now();
+        playheadAtHide = streamRef.current?.playheadSeconds ?? 0;
+        return;
+      }
+      checkConnectionRef.current();
       if (pendingRebuildRef.current) {
         pendingRebuildRef.current = false;
         console.warn('[Listener] page visible again — running deferred rebuild');
@@ -354,12 +384,43 @@ export default function ListenerView({ church }: { church: string }) {
         buildStream();
         return;
       }
-      // Not dead, just suspended: nudge playback if the OS paused us.
-      if (!pausedRef.current) streamRef.current?.resume();
+      if (pausedRef.current) return;
+      // Not dead, just suspended: restart playback if the OS paused us. No
+      // skipping here: audio that kept playing while the listener was in
+      // another app (a Bible app, say) is still the sermon they are hearing.
+      streamRef.current?.nudge();
+      // But if the playhead stood still while we were away, whatever audio is
+      // queued now, plus whatever arrives in the next moments from a socket
+      // that was frozen, is old. Skip to live once it has landed.
+      const awaySec = hiddenAt ? (Date.now() - hiddenAt) / 1000 : 0;
+      const playedSec = (streamRef.current?.playheadSeconds ?? 0) - playheadAtHide;
+      if (awaySec > 5 && playedSec < awaySec / 2) {
+        // Each second for a while: a phone can hold minutes of queued messages
+        // and hand them over in a burst that takes several seconds to land.
+        for (let ms = 1000; ms <= 10_000; ms += 1000) {
+          timers.push(setTimeout(() => {
+            const s = streamRef.current;
+            if (s && !pausedRef.current && s.backlogSeconds > STALE_BACKLOG_SEC) {
+              console.warn(`[Listener] back after ${Math.round(awaySec)}s frozen; skipping ${Math.round(s.backlogSeconds)}s of old audio`);
+              s.jumpToLive();
+            }
+          }, ms));
+        }
+      }
     };
-    document.addEventListener('visibilitychange', onVisible);
-    return () => document.removeEventListener('visibilitychange', onVisible);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      timers.forEach(clearTimeout);
+    };
   }, [audioStarted, buildStream]);
+
+  const tapToResume = () => {
+    setNeedsTap(false);
+    if (pausedRef.current) togglePause();
+    else if (streamRef.current) streamRef.current.resume();
+    else buildStream();
+  };
 
   const initAudio = () => {
     if (audioStarted) return;
@@ -381,12 +442,20 @@ export default function ListenerView({ church }: { church: string }) {
   };
 
   // ── WebSocket lifecycle ──────────────────────────────────────────────
+  const heartbeatRef = useRef({ sentAt: 0, pongAt: 0, missed: 0, pongSeen: false });
+  const checkConnectionRef = useRef<() => void>(() => {});
   useEffect(() => {
     const client = new WsClient({
       url: getBackendWsUrl(),
       role: 'listener',
       room: church,
-      onOpen: () => setConnState('connected'),
+      onOpen: () => {
+        heartbeatRef.current = { sentAt: 0, pongAt: 0, missed: 0, pongSeen: false };
+        setConnState('connected');
+        // Learn now whether this server answers pings.
+        heartbeatRef.current.sentAt = Date.now();
+        client.sendJSON({ type: 'ping' });
+      },
       onClose: () => setConnState('disconnected'),
       onError: () => {
         setConnState('disconnected');
@@ -399,7 +468,48 @@ export default function ListenerView({ church }: { church: string }) {
     setConnState('connecting');
     client.connect();
 
+    const reconnect = () => {
+      heartbeatRef.current = { sentAt: 0, pongAt: 0, missed: 0, pongSeen: false };
+      setConnState('connecting');
+      client.reconnectNow();
+    };
+    // Heartbeat, judged by missed replies to pings actually sent (timers are
+    // throttled in the background, so wall-clock gaps prove nothing). Only
+    // after the server has answered once on this connection: one that never
+    // answers pings must not be torn down for it.
+    const heartbeat = setInterval(() => {
+      if (!client.isConnected) return;
+      const hb = heartbeatRef.current;
+      if (hb.pongSeen && hb.sentAt > 0 && hb.pongAt < hb.sentAt && ++hb.missed >= 2) {
+        console.warn('[Listener] pings unanswered — reconnecting');
+        reconnect();
+        return;
+      }
+      if (hb.pongAt >= hb.sentAt) hb.missed = 0;
+      hb.sentAt = Date.now();
+      client.sendJSON({ type: 'ping' });
+    }, 15_000);
+    // Back from another app: a socket can come back dead without ever firing
+    // 'close'. Ask right away, and reconnect if the answer does not come.
+    let checkTimer: ReturnType<typeof setTimeout> | null = null;
+    checkConnectionRef.current = () => {
+      if (!client.isConnected || !heartbeatRef.current.pongSeen) return;
+      const sentAt = Date.now();
+      heartbeatRef.current.sentAt = sentAt;
+      client.sendJSON({ type: 'ping' });
+      if (checkTimer) clearTimeout(checkTimer);
+      checkTimer = setTimeout(() => {
+        if (heartbeatRef.current.pongAt < sentAt && heartbeatRef.current.sentAt === sentAt) {
+          console.warn('[Listener] no reply after returning — reconnecting');
+          reconnect();
+        }
+      }, 4000);
+    };
+
     return () => {
+      clearInterval(heartbeat);
+      if (checkTimer) clearTimeout(checkTimer);
+      checkConnectionRef.current = () => {};
       client.disconnect();
       streamRef.current?.stop();
       playbackRef.current?.stop();
@@ -415,6 +525,13 @@ export default function ListenerView({ church }: { church: string }) {
   const handleMessage = useCallback(
     (msg: ServerMessage) => {
       switch (msg.type) {
+        case 'pong': {
+          heartbeatRef.current.pongAt = Date.now();
+          heartbeatRef.current.pongSeen = true;
+          heartbeatRef.current.missed = 0;
+          break;
+        }
+
         case 'status': {
           const s = msg as { type: 'status'; active?: boolean; direction?: string };
           if (s.direction === 'ko-en' || s.direction === 'en-ko' || s.direction === 'zh-en' || s.direction === 'yue-en') setDirection(s.direction);
@@ -585,6 +702,14 @@ export default function ListenerView({ church }: { church: string }) {
             <p className="ap-muted">
               One tap starts the {outputLang} audio. Get your headphones in first.
             </p>
+          </section>
+        )}
+        {audioStarted && needsTap && (
+          <section className="ls-tap">
+            <button type="button" className="ap-tap-btn" onClick={tapToResume}>
+              <SpeakerHigh weight="fill" aria-hidden /> Tap to resume audio
+            </button>
+            <p className="ap-muted">Your phone paused the {outputLang} audio. One tap brings it back, live.</p>
           </section>
         )}
 

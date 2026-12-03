@@ -36,6 +36,12 @@ export function handleListenerConnection(ws: WebSocket, session: Session): void 
   ws.on('message', (data) => {
     try {
       const msg = JSON.parse((data as Buffer).toString());
+      // Liveness check from the listener page, e.g. on coming back from
+      // another app, when a socket can be dead without having closed.
+      if (msg.type === 'ping') {
+        safeSend(ws, { type: 'pong' });
+        return;
+      }
       if (msg.type === 'playing' && typeof msg.seq === 'number') {
         session.recordListenerProgress(ws, msg.seq);
         const pews = session.pewsSeq;

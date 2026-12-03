@@ -181,12 +181,17 @@ export class WsClient {
     ws.binaryType = 'arraybuffer';
     this.ws = ws;
 
+    // Every handler ignores a socket that has been replaced (reconnectNow):
+    // its late close would otherwise tear down the new one, and its late
+    // messages would replay stale audio.
     ws.addEventListener('open', () => {
+      if (this.ws !== ws) return;
       this.connected = true;
       this.opts.onOpen?.();
     });
 
     ws.addEventListener('message', (ev) => {
+      if (this.ws !== ws) return;
       if (typeof ev.data === 'string') {
         try {
           const msg: ServerMessage = JSON.parse(ev.data);
@@ -199,6 +204,7 @@ export class WsClient {
     });
 
     ws.addEventListener('close', () => {
+      if (this.ws !== ws) return;
       this.connected = false;
       this.opts.onClose?.();
       if (this.shouldConnect) {
@@ -207,6 +213,7 @@ export class WsClient {
     });
 
     ws.addEventListener('error', (ev) => {
+      if (this.ws !== ws) return;
       this.opts.onError?.(ev);
     });
   }
@@ -232,6 +239,21 @@ export class WsClient {
   forceReconnect(): void {
     if (!this.shouldConnect) return;
     try { this.ws?.close(); } catch {}
+  }
+
+  /**
+   * Abandon the current socket and open a fresh one now. For a socket that
+   * died while the phone was in another app: it can sit OPEN without ever
+   * firing 'close', so waiting for close (forceReconnect) could wait forever.
+   */
+  reconnectNow(): void {
+    if (!this.shouldConnect) return;
+    if (this.reconnectTimer) {
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
+    this.connected = false;
+    this.openConnection();
   }
 
   disconnect(): void {

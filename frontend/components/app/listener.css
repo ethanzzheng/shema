@@ -6,6 +6,10 @@
  */
 
 /* ── Listener ───────────────────────────────────────────────────────────── */
+/* The page itself never scrolls; only the transcript does. body's global
+   min-height: 100vh is the tall viewport on iOS (toolbars hidden), so the page
+   was taller than the screen and could slide the church-name bar off the top. */
+:root:has(.ls-root), :root:has(.ls-root) body { height: 100%; min-height: 0; overflow: hidden; overscroll-behavior: none; }
 .ls-root { height: 100dvh; min-height: 0; overflow: hidden; }
 .ls-listen { height: 100%; min-height: 0; }
 .ls-top { flex-shrink: 0; padding-top: calc(14px + env(safe-area-inset-top)); padding-left: max(20px, env(safe-area-inset-left)); padding-right: max(20px, env(safe-area-inset-right)); }
