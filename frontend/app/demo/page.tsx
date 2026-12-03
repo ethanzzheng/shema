@@ -23,9 +23,11 @@ import { SignInButton, SignedIn, SignedOut, useAuth } from '@clerk/nextjs';
 
 import DeskPreview from './DeskPreview';
 import AudioSettings from './AudioSettings';
+import DemoAsk from './DemoAsk';
+import PhoneListener from './PhoneListener';
 import ShemaMark from '@/components/ShemaMark';
 import { Seg } from '@/components/app/chrome';
-import { ArrowRight, ArrowCounterClockwise, Check, Info, Microphone, Pause, Play, QrCode, SpeakerHigh, SpeakerSlash, Timer } from '@phosphor-icons/react';
+import { ArrowRight, ArrowCounterClockwise, Check, Pause, Play, QrCode, SpeakerHigh, SpeakerSlash, Timer } from '@phosphor-icons/react';
 import { WsClient, type ServerMessage } from '@/lib/ws-client';
 import { AudioCapture } from '@/lib/audio-capture';
 import { AudioStreamPlayer } from '@/lib/audio-stream';
@@ -76,17 +78,16 @@ const DIRECTIONS: { id: Direction; from: string; to: string; fromLang: string; t
   { id: 'en-ko', from: 'English', to: '한국어', fromLang: 'en', toLang: 'ko', sub: 'English preaching, Korean in the pews', voice: 'Korean' },
 ];
 
-/** One line per direction for the pew panel before the demo starts: the homepage's own sample lines. */
-const PREVIEW: Record<Direction, { src: string; out: string }> = {
-  'ko-en': { src: '하나님은 우리를 먼저 사랑하셨습니다.', out: 'God loved us first.' },
-  'zh-en': { src: '神今天仍然在我们中间做工。', out: 'God is still at work among us today.' },
-  'en-ko': { src: 'God loved us first.', out: '하나님은 우리를 먼저 사랑하셨습니다.' },
+/**
+ * What the phone shows before the demo starts, per direction: a line already
+ * heard, the line being spoken, and the next one arriving in the source
+ * language, as the listener draws them. The homepage's own sample lines.
+ */
+const PREVIEW: Record<Direction, { heard: string; now: string; next: string }> = {
+  'ko-en': { heard: 'God loved us first.', now: "Today's passage is John chapter 15.", next: '포도나무에 붙어 있으십시오.' },
+  'zh-en': { heard: 'God is still at work among us today.', now: 'For God so loved the world that he gave his one and only Son.', next: '当我们真正认识神的时候…' },
+  'en-ko': { heard: '하나님은 우리를 먼저 사랑하셨습니다.', now: '오늘 본문은 요한복음 15장입니다.', next: 'Remain in the vine.' },
 };
-
-/** Fixed bar heights so the pew panel's waveform reads as speech, not a uniform meter (as on the homepage). */
-const WAVE = Array.from({ length: 44 }, (_, i) => 0.25 + 0.75 * Math.abs(Math.sin(i * 1.7) * Math.cos(i * 0.45)));
-
-const clock = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 
 /**
  * Signing in can navigate away from the page entirely — a Google round trip,
@@ -713,7 +714,7 @@ function Demo({ auth }: { auth: DemoAuth }) {
     if (isSignedIn && stage === 'wall') void unlock();
   }, [isSignedIn, stage, unlock]);
 
-  // On a phone the start buttons sit below the fold, so a new screen would
+  // On a phone the start button sits below the fold, so a new screen would
   // open part-way down. Not on the way to 'full': that arrives mid-read.
   const firstStageRef = useRef(true);
   useEffect(() => {
@@ -724,7 +725,7 @@ function Demo({ auth }: { auth: DemoAuth }) {
     if (stage === 'live' || stage === 'wall' || stage === 'pick') window.scrollTo({ top: 0 });
   }, [stage]);
 
-  // Keep the newest line in view; the pew panel scrolls inside itself.
+  // Keep the newest line in view; the phone scrolls inside itself.
   const capsRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = capsRef.current;
@@ -742,9 +743,12 @@ function Demo({ auth }: { auth: DemoAuth }) {
       : usingSample
         ? samplePaused ? 'Paused' : 'Playing sample'
         : 'Listening';
-  // Time into the free preview, for the pew panel's clock.
-  const elapsed = stage === 'live' && cfg && secondsLeft !== null ? Math.max(0, cfg.anonSeconds - secondsLeft) : null;
   const toHome = () => reportDemoEvent('cta_clicked', { room: session?.room });
+  const listenerOpened = () => reportDemoEvent('listener_opened', { room: session?.room });
+  const leadSent = () => reportDemoEvent('cta_clicked', { room: session?.room, meta: { via: 'demo_form' } });
+  // What the visitor was doing, tagged onto a request sent from this page.
+  const askMeta = { direction, source: usingSample ? 'sample' : 'microphone' };
+  const preview = PREVIEW[direction];
 
   const dirLabel = (
     <span className="dm-dirlabel">
@@ -753,9 +757,7 @@ function Demo({ auth }: { auth: DemoAuth }) {
       <span lang={dirMeta.toLang}>{dirMeta.to}</span>
     </span>
   );
-  const pewFoot = (
-    <div className="v2-tv-foot"><QrCode weight="bold" aria-hidden /> What someone in the pews sees, on their own phone</div>
-  );
+  const errorEl = error ? <p className="dm-error" role="alert">{error}</p> : null;
 
   return (
     <div className="v2 v2-light dm-root">
@@ -773,310 +775,281 @@ function Demo({ auth }: { auth: DemoAuth }) {
       </nav>
 
       <main className="dm-main">
+        {/* One decision, one button, the phone as the picture. */}
         {stage === 'pick' && (
-          <>
-            <div className="dm-head">
-              <div className="v2-eyebrow">Live demo</div>
-              <h1>Hear your own words translated, live.</h1>
+          <div className="dm-c-pick">
+            <div className="dm-c-copy">
+              <div className="v2-eyebrow">Live demo{cfg ? ` · free, ${formatLength(cfg.anonSeconds)}` : ''}</div>
+              <h1>Hear a sermon translated, live.</h1>
               <p className="dm-lead">
-                Speak for a few seconds and watch the translation appear as it would for someone
-                sitting in your congregation. No account, no install.
+                Press play and watch the translation land on this screen, sentence by sentence,
+                the way it would on a phone in the pews.
               </p>
-              <div className="dm-meta">
-                <span>Best on a desktop or laptop</span>
-                <span>Korean, Mandarin and English</span>
-                <span>The real pipeline, not a mock</span>
+
+              <div className="dm-c-dir">
+                <span className="dm-step-head">Preached in</span>
+                <Seg<Direction>
+                  label="Preached in"
+                  value={direction}
+                  onChange={setDirection}
+                  disabled={busy}
+                  options={DIRECTIONS.map((d) => ({
+                    v: d.id,
+                    title: d.sub,
+                    l: <><span lang={d.fromLang}>{d.from}</span><ArrowRight weight="bold" aria-hidden /><span lang={d.toLang}>{d.to}</span></>,
+                  }))}
+                />
               </div>
-            </div>
 
-            <div className="dm-deck">
-              <section className="v2-card dm-controls">
-                <div className="dm-step">
-                  <div className="dm-step-head"><b>1</b> Choose a direction</div>
-                  <div className="dm-dirs">
-                    {DIRECTIONS.map((d) => (
-                      <button key={d.id} type="button" className="dm-dir" onClick={() => setDirection(d.id)} aria-pressed={direction === d.id}>
-                        <span>
-                          <span className="dm-dir-pair">
-                            <span lang={d.fromLang}>{d.from}</span>
-                            <ArrowRight weight="bold" aria-hidden />
-                            <span lang={d.toLang}>{d.to}</span>
-                          </span>
-                          <span className="dm-dir-sub">{d.sub}</span>
-                        </span>
-                        <span className="dm-dir-check" aria-hidden><Check weight="bold" /></span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
+              <button type="button" className="v2-btn v2-btn-ink dm-big" onClick={startWithSample} disabled={busy}>
+                {busy ? <><span className="dm-spin" aria-hidden /> Starting…</> : <><Play weight="fill" aria-hidden /> Play a sample sermon</>}
+              </button>
+              <button type="button" className="dm-quiet" onClick={startWithMic} disabled={busy}>
+                Or speak into your microphone <ArrowRight weight="bold" aria-hidden />
+              </button>
+              {/* The sample is the Korean one for both Korean directions. Say so
+                  before the button quietly switches the direction. */}
+              {direction === 'en-ko' && (
+                <p className="dm-note">The sample sermon is in Korean, so it plays Korean → English. Your microphone runs English → 한국어.</p>
+              )}
+              {errorEl}
 
-                <div className="dm-step">
-                  <div className="dm-step-head"><b>2</b> Start the demo</div>
-                  <div className="dm-actions">
-                    <button type="button" className="v2-btn v2-btn-ink" onClick={startWithMic} disabled={busy}>
-                      {busy ? <><span className="dm-spin" aria-hidden /> Starting…</> : <><Microphone weight="fill" aria-hidden /> Use my microphone</>}
-                    </button>
-                    <button type="button" className="v2-btn v2-btn-ghost" onClick={startWithSample} disabled={busy}>
-                      <Play weight="fill" aria-hidden /> No mic? Play a sample
-                    </button>
-                  </div>
-
-                  {/* With no wall, say what the visitor gets rather than what
-                      they must do to get it. */}
-                  {cfg && !cfg.requireSignIn && (
-                    <p className="dm-note dm-note-icon">
-                      <Info weight="bold" aria-hidden />
-                      Runs for {formatLength(cfg.anonSeconds ?? 180)} with the real voice, and gives you a
-                      QR code to hear it on your own phone.
+              {/* The preview is capped; signing in first skips the cap rather
+                  than making someone hit it before they are offered the way
+                  past it. */}
+              {cfg?.requireSignIn && CLERK_ENABLED && (
+                <>
+                  <SignedOut>
+                    <p className="dm-note">
+                      The preview runs for {cfg?.anonSeconds ?? 90} seconds.{' '}
+                      <SignInButton mode="modal" forceRedirectUrl="/demo" signUpForceRedirectUrl="/demo">
+                        <button type="button" className="dm-link">Sign in free</button>
+                      </SignInButton>{' '}
+                      first for the full demo, with the voice and a QR code to hear it on your phone.
                     </p>
-                  )}
+                  </SignedOut>
+                  <SignedIn>
+                    <p className="dm-note">Signed in. The full demo starts as soon as you press play.</p>
+                  </SignedIn>
+                </>
+              )}
 
-                  {/* The preview is capped; signing in first skips the cap rather
-                      than making someone hit it before they are offered the way
-                      past it. */}
-                  {cfg?.requireSignIn && CLERK_ENABLED && (
-                    <>
-                      <SignedOut>
-                        <p className="dm-note">
-                          The preview runs for {cfg?.anonSeconds ?? 90} seconds.{' '}
-                          <SignInButton mode="modal" forceRedirectUrl="/demo" signUpForceRedirectUrl="/demo">
-                            <button type="button" className="dm-link">Sign in free</button>
-                          </SignInButton>{' '}
-                          first for the full demo, with the voice and a QR code to hear it on your phone.
-                        </p>
-                      </SignedOut>
-                      <SignedIn>
-                        <p className="dm-note">
-                          Signed in. The full demo starts as soon as you pick an option above.
-                        </p>
-                      </SignedIn>
-                    </>
-                  )}
-                </div>
+              <ul className="dm-trust">
+                <li><Check weight="bold" aria-hidden /> No account</li>
+                <li><Check weight="bold" aria-hidden /> No install</li>
+                <li><Check weight="bold" aria-hidden /> Nothing to set up</li>
+              </ul>
 
-                <AudioSettings micId={micId} outId={outId} onMic={chooseMic} onOut={chooseOut} micLocked={false} />
-              </section>
-
-              {/* The homepage's try-it preview, grown up: what the phone will show
-                  once the demo starts, in the chosen direction. */}
-              <aside className="dm-pew">
-                <div className="v2-try-visual" aria-hidden>
-                  <div className="v2-tv-bar">
-                    <span className="v2-tv-live">Live</span>
-                    <span className="v2-tv-dir">
-                      <span lang={dirMeta.fromLang}>{dirMeta.from}</span> <ArrowRight weight="bold" /> <span lang={dirMeta.toLang}>{dirMeta.to}</span>
-                    </span>
-                    <span className="v2-tv-time">00:00</span>
-                  </div>
-                  <div className="v2-tv-wave">
-                    {WAVE.map((h, i) => (
-                      <span
-                        key={i}
-                        style={{
-                          height: `${Math.round(h * 100)}%`,
-                          animationDelay: `${-((i * 0.137) % 1.3).toFixed(2)}s`,
-                          animationDuration: `${(1 + (i % 5) * 0.18).toFixed(2)}s`,
-                        }}
-                      />
-                    ))}
-                  </div>
-                  <div className="v2-tv-lines" key={direction}>
-                    <p className="v2-tv-src" lang={dirMeta.fromLang}>{PREVIEW[direction].src}</p>
-                    <p className="v2-tv-en" lang={dirMeta.toLang}>{PREVIEW[direction].out}</p>
-                  </div>
-                  {pewFoot}
-                </div>
-                <p className="dm-pew-cap"><Check weight="bold" aria-hidden /> After you start, a QR code opens this on your phone.</p>
-              </aside>
+              <AudioSettings micId={micId} outId={outId} onMic={chooseMic} onOut={chooseOut} micLocked={false} />
             </div>
-          </>
+
+            <aside className="dm-c-pew">
+              <PhoneListener
+                decorative
+                status="live"
+                outputs={[preview.heard, preview.now]}
+                outLang={dirMeta.toLang}
+                partial={preview.next}
+                partialLang={dirMeta.fromLang}
+                voice={dirMeta.voice}
+              />
+              <p className="dm-pew-cap"><QrCode weight="bold" aria-hidden /> What someone in the pews sees. Press play and it comes alive on your phone too.</p>
+            </aside>
+          </div>
         )}
 
-        {running && (
-          <>
-            <div className="dm-live-head">
-              <span className={`ap-status${active ? ' live' : ''}`} role="status">
-                <span className="ap-dot" />
-                {statusLabel}
-              </span>
-              {dirLabel}
-              {stage === 'live' && secondsLeft !== null && (
-                <span className="dm-left" title={cfg?.requireSignIn ? 'Left in the free preview' : 'Left in this demo'}>
-                  <Timer weight="bold" aria-hidden />
-                  {Math.floor(secondsLeft / 60)}:{String(secondsLeft % 60).padStart(2, '0')} left
+        {/* The phone comes alive; the ask appears with the first line. */}
+        {running && !finished && (
+          <div className="dm-c-live">
+            <section className="v2-card dm-controls dm-c-ctl">
+              <div className="dm-live-head">
+                <span className={`ap-status${active ? ' live' : ''}`} role="status">
+                  <span className="ap-dot" />
+                  {statusLabel}
                 </span>
-              )}
-            </div>
-
-            <div className="dm-deck">
-              <section className="v2-card dm-controls">
-                {/* The meter is the proof the mic is actually working, before a word lands. */}
-                <div className="dm-meter" aria-hidden>
-                  {Array.from({ length: 24 }, (_, i) => (
-                    <span key={i} className={i < lit ? 'on' : ''} style={{ height: `${30 + Math.abs(Math.sin(i * 1.3)) * 70}%` }} />
-                  ))}
-                </div>
-
-                {/* Sits with the live status rather than in a settings panel: it
-                    controls something the listener is hearing right now. */}
-                <div className="dm-toggles">
-                  <Seg<'on' | 'off'>
-                    label="Translated voice"
-                    value={voiceOn ? 'on' : 'off'}
-                    onChange={(v) => setTranslationAudio(v === 'on')}
-                    options={[
-                      { v: 'on', l: <><SpeakerHigh weight="bold" aria-hidden /> {dirMeta.voice} voice</> },
-                      { v: 'off', l: <><SpeakerSlash weight="bold" aria-hidden /> Captions only</> },
-                    ]}
-                  />
-                  {usingSample && stage === 'live' && (
-                    <>
-                      <button type="button" className="v2-btn v2-btn-ghost v2-btn-sm" onClick={toggleSamplePause}>
-                        {samplePaused ? <Play weight="fill" aria-hidden /> : <Pause weight="fill" aria-hidden />}
-                        {samplePaused ? 'Resume' : 'Pause'}
-                      </button>
-                      <button
-                        type="button"
-                        className="v2-btn v2-btn-ghost v2-btn-sm dm-src"
-                        aria-pressed={sourceOn}
-                        onClick={toggleSourceAudio}
-                        title={sourceOn ? 'Mute the sermon audio' : 'Unmute the sermon audio'}
-                      >
-                        {sourceOn ? <SpeakerHigh weight="bold" aria-hidden /> : <SpeakerSlash weight="bold" aria-hidden />}
-                        {sampleFor(direction).label}
-                      </button>
-                    </>
-                  )}
-                </div>
-
-                <p className="dm-note">
-                  {usingSample
-                    ? 'Pause the passage any time; the translation pauses with it.'
-                    : 'Speak in whole sentences. The translation arrives a thought at a time.'}
-                </p>
-                {ttsNote && <p className="dm-note">{ttsNote}</p>}
-
-                {needsAudioTap && (
-                  <button
-                    type="button"
-                    className="dm-tap"
-                    onClick={() => {
-                      void sampleAudioRef.current?.play();
-                      setNeedsAudioTap(false);
-                    }}
-                  >
-                    <SpeakerHigh weight="fill" aria-hidden />
-                    <span>Your browser paused the sermon audio. <strong>Tap to hear it.</strong></span>
-                  </button>
+                {dirLabel}
+                {stage === 'live' && secondsLeft !== null && (
+                  <span className="dm-left" title={cfg?.requireSignIn ? 'Left in the free preview' : 'Left in this demo'}>
+                    <Timer weight="bold" aria-hidden />
+                    {Math.floor(secondsLeft / 60)}:{String(secondsLeft % 60).padStart(2, '0')} left
+                  </span>
                 )}
+              </div>
 
-                <AudioSettings micId={micId} outId={outId} onMic={chooseMic} onOut={chooseOut} micLocked={!usingSample} />
-              </section>
+              {/* The meter is the proof the mic is actually working, before a word lands. */}
+              <div className="dm-meter" aria-hidden>
+                {Array.from({ length: 24 }, (_, i) => (
+                  <span key={i} className={i < lit ? 'on' : ''} style={{ height: `${30 + Math.abs(Math.sin(i * 1.3)) * 70}%` }} />
+                ))}
+              </div>
 
-              <aside className="dm-pew">
-                <div className="v2-try-visual">
-                  <div className="v2-tv-bar">
-                    <span className={`v2-tv-live${active ? '' : ' off'}`}>{finished ? 'Ended' : samplePaused ? 'Paused' : 'Live'}</span>
-                    <span className="v2-tv-dir">
-                      <span lang={dirMeta.fromLang}>{dirMeta.from}</span> <ArrowRight weight="bold" aria-hidden /> <span lang={dirMeta.toLang}>{dirMeta.to}</span>
-                    </span>
-                    {elapsed !== null && <span className="v2-tv-time">{clock(elapsed)}</span>}
-                  </div>
-                  <div ref={capsRef} className="dm-captions" aria-live="polite">
-                    {captions.length === 0 && (
-                      <p className="dm-waiting">
-                        {usingSample
-                          ? `Playing a short ${sampleFor(direction).name} passage. The translation will appear here, and you will hear it spoken.`
-                          : 'Say something, and the translation will appear here.'}
-                      </p>
-                    )}
-                    {captions.map((c, i) => (
-                      <div className={`dm-cap${i === captions.length - 1 ? ' now' : ' old'}`} key={`${c.seq}-${c.output.slice(0, 12)}`}>
-                        <p className="dm-cap-src" lang={dirMeta.fromLang}>{c.source}</p>
-                        <p className="dm-cap-out" lang={dirMeta.toLang}>{c.output}</p>
-                      </div>
-                    ))}
-                  </div>
-                  {pewFoot}
-                </div>
-              </aside>
-            </div>
-
-            {qr && (
-              <section className="v2-card dm-qr">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img className="dm-qr-code" src={qr} alt={`QR code to open the listener view at ${listenUrl}`} />
-                <div>
-                  <h2>Now hear it the way your congregation would</h2>
-                  <p>
-                    Scan this with your phone, put an earbud in, and keep speaking. That is exactly
-                    what someone in the pews gets, with no app to install.
-                  </p>
-                  <div className="dm-qr-actions">
-                    <a
-                      className="v2-btn v2-btn-ghost v2-btn-sm"
-                      href={listenUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      onClick={() => reportDemoEvent('listener_opened', { room: session?.room })}
+              {/* Sits with the live status rather than in a settings panel: it
+                  controls something the listener is hearing right now. */}
+              <div className="dm-toggles">
+                <Seg<'on' | 'off'>
+                  label="Translated voice"
+                  value={voiceOn ? 'on' : 'off'}
+                  onChange={(v) => setTranslationAudio(v === 'on')}
+                  options={[
+                    { v: 'on', l: <><SpeakerHigh weight="bold" aria-hidden /> {dirMeta.voice} voice</> },
+                    { v: 'off', l: <><SpeakerSlash weight="bold" aria-hidden /> Captions only</> },
+                  ]}
+                />
+                {usingSample && stage === 'live' && (
+                  <>
+                    <button type="button" className="v2-btn v2-btn-ghost v2-btn-sm" onClick={toggleSamplePause}>
+                      {samplePaused ? <Play weight="fill" aria-hidden /> : <Pause weight="fill" aria-hidden />}
+                      {samplePaused ? 'Resume' : 'Pause'}
+                    </button>
+                    <button
+                      type="button"
+                      className="v2-btn v2-btn-ghost v2-btn-sm dm-src"
+                      aria-pressed={sourceOn}
+                      onClick={toggleSourceAudio}
+                      title={sourceOn ? 'Mute the sermon audio' : 'Unmute the sermon audio'}
                     >
-                      Open the listener view <ArrowRight weight="bold" aria-hidden />
+                      {sourceOn ? <SpeakerHigh weight="bold" aria-hidden /> : <SpeakerSlash weight="bold" aria-hidden />}
+                      {sampleFor(direction).label}
+                    </button>
+                  </>
+                )}
+              </div>
+
+              <p className="dm-note">
+                {usingSample
+                  ? 'Pause the passage any time; the translation pauses with it.'
+                  : 'Speak in whole sentences. The translation arrives a thought at a time.'}
+              </p>
+              {ttsNote && <p className="dm-note">{ttsNote}</p>}
+
+              {needsAudioTap && (
+                <button
+                  type="button"
+                  className="dm-tap"
+                  onClick={() => {
+                    void sampleAudioRef.current?.play();
+                    setNeedsAudioTap(false);
+                  }}
+                >
+                  <SpeakerHigh weight="fill" aria-hidden />
+                  <span>Your browser paused the sermon audio. <strong>Tap to hear it.</strong></span>
+                </button>
+              )}
+              {errorEl}
+
+              <AudioSettings micId={micId} outId={outId} onMic={chooseMic} onOut={chooseOut} micLocked={!usingSample} />
+            </section>
+
+            <aside className="dm-c-pew">
+              <PhoneListener
+                status={samplePaused ? 'paused' : 'live'}
+                outputs={captions.map((c) => c.output)}
+                outLang={dirMeta.toLang}
+                voice={dirMeta.voice}
+                capsRef={capsRef}
+                empty={usingSample
+                  ? `Playing a short ${sampleFor(direction).name} passage. The translation will appear here, and you will hear it spoken.`
+                  : 'Say something, and the translation will appear here.'}
+              />
+            </aside>
+
+            {/* The way onto your own phone: a code to scan at laptop size; a
+                button on a phone, which cannot scan itself. */}
+            {qr && (
+              <div className="dm-qr-row">
+                <div className="dm-qr-mini dm-only-desk">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img className="dm-qr-code" src={qr} alt={`QR code to open the listener view at ${listenUrl}`} />
+                  <div>
+                    <strong>Hear it on your own phone</strong>
+                    <p>Scan with your camera, put an earbud in, and keep listening. That is exactly what someone in the pews gets, with no app.</p>
+                    <a className="dm-qr-link" href={listenUrl} target="_blank" rel="noreferrer" onClick={listenerOpened}>
+                      Or open the listener view <ArrowRight weight="bold" aria-hidden />
                     </a>
-                    <span className="dm-link-chip">{listenUrl.replace(/^https?:\/\//, '')}</span>
                   </div>
                 </div>
-              </section>
+                <a className="v2-btn v2-btn-ghost dm-only-phone" href={listenUrl} target="_blank" rel="noreferrer" onClick={listenerOpened}>
+                  Open the listener on this phone <ArrowRight weight="bold" aria-hidden />
+                </a>
+              </div>
             )}
 
-            {/* The demo has shown the pews' half. The half being bought is the
-                operator's, so show that before asking for the meeting. */}
-            {stage === 'full' && (
-              <section className="dm-desk">
-                <h2 className="v2-h2">And this is the other side of it.</h2>
-                <p className="v2-muted v2-gap">What the person at your sound desk sees during a service.</p>
-                <DeskPreview />
-                <div className="dm-closing">
-                  <Link className="v2-btn v2-btn-ink" href="/#demo" onClick={toHome}>
-                    Ready to run this on Sunday? <ArrowRight weight="bold" aria-hidden />
-                  </Link>
-                </div>
-              </section>
+            {captions.length > 0 && (
+              <DemoAsk
+                className="dm-c-ask"
+                eyebrow="Want this at your church?"
+                title="Run it on Sunday."
+                body="Tell us where to reach you. We’ll ask for a recent sermon recording to tune it to your pastor, and your congregation opens it from a QR code."
+                cta="Request a demo"
+                prefix="dm-ask"
+                meta={askMeta}
+                onSent={leadSent}
+              />
             )}
+          </div>
+        )}
+
+        {/* Time ran out with no wall: the ask, then the operator's half. */}
+        {running && finished && (
+          <>
+            <DemoAsk
+              className="dm-c-end"
+              eyebrow="That’s the demo"
+              title="Ready for Sunday?"
+              body="That was the free preview, with the real voice. To run it in your service, tell us about your church. We’ll tune it to your pastor and send a link your congregation can open from a QR code."
+              cta="Request a demo"
+              prefix="dm-end"
+              meta={askMeta}
+              onSent={leadSent}
+            />
+            <p className="dm-note dm-c-again">
+              {captions.length} {captions.length === 1 ? 'line' : 'lines'} translated just now.{' '}
+              <button type="button" className="dm-quiet-inline" onClick={startOver}>Run it again</button>
+            </p>
+            {errorEl}
+            {/* The demo has shown the pews' half. The half being bought is the
+                operator's, so show that too. */}
+            <section className="dm-desk">
+              <h2 className="v2-h2">And this is the other side of it.</h2>
+              <p className="v2-muted v2-gap">What the person at your sound desk sees during a service.</p>
+              <DeskPreview />
+            </section>
           </>
         )}
 
         {stage === 'wall' && CLERK_ENABLED && (
-          <section className="v2-form-card dm-end">
-            <div className="v2-eyebrow">Live demo</div>
-            <h2>That is the free preview.</h2>
-            <p>
-              Sign in to keep the natural voice going, and get a QR code so you can hear it on
-              your own phone the way someone in the pews would. Free, and takes a moment.
-            </p>
-            <div className="dm-actions">
-              <SignedOut>
-                <SignInButton mode="modal" forceRedirectUrl="/demo" signUpForceRedirectUrl="/demo">
-                  <button type="button" className="v2-btn v2-btn-ink">Sign in free to continue</button>
-                </SignInButton>
-              </SignedOut>
-              <SignedIn>
-                <button type="button" className="v2-btn v2-btn-ink" onClick={unlock} disabled={busy}>
-                  {busy ? 'Unlocking…' : 'Continue'}
-                </button>
-              </SignedIn>
-              <Link className="v2-btn v2-btn-ghost" href="/#demo" onClick={toHome}>
-                Just talk to someone
-              </Link>
-            </div>
-            {captions.length > 0 && (
-              <p className="dm-note">
-                {captions.length} {captions.length === 1 ? 'line' : 'lines'} translated just now.
+          <>
+            <section className="v2-form-card dm-end">
+              <div className="v2-eyebrow">Live demo</div>
+              <h2>That is the free preview.</h2>
+              <p>
+                Sign in to keep the natural voice going, and get a QR code so you can hear it on
+                your own phone the way someone in the pews would. Free, and takes a moment.
               </p>
-            )}
-          </section>
+              <div className="dm-actions">
+                <SignedOut>
+                  <SignInButton mode="modal" forceRedirectUrl="/demo" signUpForceRedirectUrl="/demo">
+                    <button type="button" className="v2-btn v2-btn-ink">Sign in free to continue</button>
+                  </SignInButton>
+                </SignedOut>
+                <SignedIn>
+                  <button type="button" className="v2-btn v2-btn-ink" onClick={unlock} disabled={busy}>
+                    {busy ? 'Unlocking…' : 'Continue'}
+                  </button>
+                </SignedIn>
+                <Link className="v2-btn v2-btn-ghost" href="/#demo" onClick={toHome}>
+                  Just talk to someone
+                </Link>
+              </div>
+              {captions.length > 0 && (
+                <p className="dm-note">
+                  {captions.length} {captions.length === 1 ? 'line' : 'lines'} translated just now.
+                </p>
+              )}
+            </section>
+            {errorEl}
+          </>
         )}
-
-        {error && <p className="dm-error" role="alert">{error}</p>}
       </main>
     </div>
   );

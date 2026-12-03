@@ -1,90 +1,87 @@
 /*
  * Public demo, in the homepage's language: home.css tokens and components,
- * app.css for the status pill and the segmented control. Always light, like
- * the homepage it is reached from (.v2-light on the root).
+ * app.css for the status pill, the segmented control and the listener's own
+ * classes. Always light, like the homepage it is reached from (.v2-light on
+ * the root).
  *
- * Deck and pew: the controls on the left, what the congregation gets on the
- * right, the split the homepage's hero already makes. The pew panel is the
- * homepage's try-it preview grown up: a sample line before the demo starts,
- * the live transcript once it has. On a phone the deck stacks, controls first.
+ * One tap: the direction is a defaulted switch and the sample is the one big
+ * button. The congregation's phone is the picture, drawn with the listener's
+ * classes so it is the real screen (PhoneListener.tsx); it comes alive once
+ * the demo runs. The request form (DemoAsk.tsx) appears on the page with the
+ * first line, and again at the end. On a phone everything stacks, and the QR
+ * code gives way to an Open-on-this-phone button.
  */
 
 .dm-root { display: flex; flex-direction: column; }
 .dm-root .v2-btn { text-decoration: none; }
 .dm-main { flex: 1; width: 100%; max-width: 1240px; margin: 0 auto; padding: clamp(28px, 5vh, 56px) var(--gutter) 80px; }
 
-/* ── Head ───────────────────────────────────────────────────────────────── */
-.dm-head { max-width: 62ch; }
-.dm-head h1 { margin-top: 2px; font-size: clamp(32px, 4.2vw, 52px); line-height: 1.05; letter-spacing: -0.03em; font-weight: 600; text-wrap: balance; }
+/* ── Press play ─────────────────────────────────────────────────────────── */
+.dm-c-pick { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr); gap: clamp(24px, 4vw, 56px); align-items: center; }
+.dm-c-copy { max-width: 540px; }
+.dm-c-copy h1 { margin-top: 2px; font-size: clamp(34px, 4.4vw, 56px); line-height: 1.04; letter-spacing: -0.03em; font-weight: 600; text-wrap: balance; }
 .dm-lead { margin-top: 14px; font-size: 17px; line-height: 1.6; color: var(--muted); max-width: 52ch; }
-.dm-meta { display: flex; flex-wrap: wrap; gap: 8px 22px; margin-top: 18px; font-size: 14px; color: var(--faint); }
-.dm-meta span { display: inline-flex; align-items: center; gap: 8px; }
-.dm-meta span::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: var(--accent); }
-
-/* ── Deck ───────────────────────────────────────────────────────────────── */
-.dm-deck { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; margin-top: 32px; align-items: start; }
-.dm-live-head + .dm-deck { margin-top: 20px; }
-.dm-root .dm-controls { padding: clamp(18px, 2.2vw, 26px); gap: 20px; }
-.dm-step { display: flex; flex-direction: column; gap: 10px; }
 .dm-step-head { display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 600; letter-spacing: 0.02em; color: var(--faint); }
-.dm-step-head b { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-size: 12.5px; }
-
-/* Direction cards. aria-pressed alone is invisible: the picked one is outlined
-   in the accent and ticked. */
-.dm-dirs { display: flex; flex-direction: column; gap: 8px; }
-.dm-dir {
-  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px;
-  min-height: 60px; padding: 10px 14px; border-radius: 14px;
-  border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink);
-  font: inherit; text-align: left; cursor: pointer;
-  transition: border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
-}
-.dm-dir:hover { border-color: var(--ink); }
-.dm-dir:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.dm-dir[aria-pressed='true'] { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent); }
-.dm-dir-pair { display: flex; align-items: center; gap: 8px; font-size: 16.5px; font-weight: 600; }
-.dm-dir-pair svg { width: 14px; height: 14px; color: var(--accent); flex: none; }
-.dm-dir-sub { display: block; margin-top: 2px; font-size: 13.5px; color: var(--muted); font-weight: 400; }
-.dm-dir-check { width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--line-strong); display: grid; place-items: center; color: transparent; font-size: 13px; }
-.dm-dir[aria-pressed='true'] .dm-dir-check { background: var(--accent); border-color: var(--accent); color: var(--on-ink); }
-
-.dm-actions { display: flex; flex-direction: column; gap: 10px; }
-.dm-actions .v2-btn { width: 100%; min-height: 52px; }
-.dm-actions .v2-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.dm-c-dir { display: flex; flex-direction: column; gap: 8px; margin-top: 26px; }
+.dm-c-dir .ap-seg button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; }
+.dm-c-dir .ap-seg svg { width: 12px; height: 12px; color: var(--accent); flex: none; }
+.dm-big { width: 100%; max-width: 440px; min-height: 58px; margin-top: 16px; font-size: 16.5px; }
+.dm-big svg { width: 18px; height: 18px; }
+.dm-big:disabled { opacity: 0.6; cursor: wait; }
+.dm-quiet { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin-top: 4px; padding: 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+.dm-quiet:hover:not(:disabled) { color: var(--ink); }
+.dm-quiet:disabled { opacity: 0.5; cursor: wait; }
+.dm-quiet:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
+.dm-quiet svg { width: 14px; height: 14px; }
+.dm-trust { list-style: none; display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 22px 0 0; padding: 0; font-size: 14px; color: var(--faint); }
+.dm-trust li { display: inline-flex; align-items: center; gap: 7px; }
+.dm-trust svg { color: var(--accent); }
+.dm-c-copy .dm-audio { margin-top: 18px; }
 .dm-note { font-size: 13.5px; line-height: 1.5; color: var(--faint); }
-.dm-note-icon { display: flex; gap: 8px; align-items: flex-start; }
-.dm-note-icon svg { width: 15px; height: 15px; flex: none; margin-top: 2px; color: var(--accent); }
-/* A sign-in offer inside a sentence, not another button competing with the two
-   that start the demo. Vertical padding grows the hit area without changing
-   the line box, so the sentence still wraps the same on a phone. */
-.dm-link { background: none; border: 0; padding: 6px 0; font: inherit; color: var(--accent); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
-.dm-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
+.dm-c-copy .dm-note { margin-top: 10px; max-width: 48ch; }
+/* A sign-in offer inside a sentence, not another button competing with the
+   one that starts the demo. Vertical padding grows the hit area without
+   changing the line box, so the sentence still wraps the same on a phone. */
+.dm-link, .dm-quiet-inline { background: none; border: 0; padding: 12px 2px; margin: -12px -2px; font: inherit; color: var(--accent); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.dm-link:focus-visible, .dm-quiet-inline:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
 .dm-spin { width: 15px; height: 15px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: v2-spin 0.7s linear infinite; }
-.dm-error { margin-top: 20px; color: var(--danger); font-size: 15px; line-height: 1.5; }
+.dm-error { margin-top: 14px; color: var(--danger); font-size: 15px; line-height: 1.5; }
 
-/* ── Pew ────────────────────────────────────────────────────────────────── */
-.dm-pew { display: flex; flex-direction: column; gap: 10px; }
-.dm-pew .v2-try-visual { min-height: 320px; background: var(--surface); }
-.dm-pew .v2-tv-dir { gap: 6px; }
-.dm-pew .v2-tv-live.off { color: var(--faint); }
-.dm-pew .v2-tv-live.off::before { animation: none; }
-.dm-pew .v2-tv-foot { display: inline-flex; align-items: center; gap: 8px; }
-.dm-pew .v2-tv-foot svg { color: var(--accent); flex: none; }
-.dm-pew-cap { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--muted); }
+/* ── The phone ──────────────────────────────────────────────────────────── */
+.dm-c-pew { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.dm-pew-cap { display: inline-flex; align-items: center; gap: 8px; max-width: 320px; font-size: 13.5px; color: var(--muted); text-align: center; justify-content: center; }
 .dm-pew-cap svg { color: var(--accent); flex: none; }
-
-/* The live transcript: the newest line bright, the heard ones fading above. */
-.dm-captions { flex: 1; display: flex; flex-direction: column; gap: 16px; padding: 18px 22px 22px; max-height: min(70vh, 640px); overflow-y: auto; overscroll-behavior: contain; }
-.dm-cap { animation: v2-rise 0.4s cubic-bezier(0.16, 1, 0.3, 1) both; }
-.dm-cap-src { font-size: 14px; color: var(--muted); line-height: 1.5; }
-.dm-cap-out { margin-top: 4px; font-size: 19px; line-height: 1.35; font-weight: 500; color: var(--ink); letter-spacing: -0.01em; }
-.dm-cap.old { opacity: 0.55; }
-.dm-cap.now { position: relative; padding-top: 14px; }
-.dm-cap.now::before { content: ''; position: absolute; top: 0; left: 0; width: 28px; height: 2px; background: var(--accent); }
-.dm-cap.now .dm-cap-out { font-size: 22px; }
-.dm-waiting { font-size: 15px; line-height: 1.6; color: var(--faint); max-width: 46ch; }
+/* A bezel at laptop size, holding the listener at its real proportions. */
+.dm-phone { position: relative; width: 320px; height: 620px; border-radius: 44px; background: var(--bg); overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 0 0 9px #111111, 0 0 0 10px #3a3a3a, 0 30px 60px -24px rgba(0, 0, 0, 0.45); }
+.dm-phone-island { position: absolute; top: 11px; left: 50%; width: 96px; height: 26px; transform: translateX(-50%); border-radius: 999px; background: #111111; z-index: 2; }
+.dm-phone .ap-listen { min-height: 0; height: 100%; max-width: none; }
+.dm-phone .ap-listen-top { position: static; padding: 50px 18px 12px; }
+.dm-phone-title { font-size: 15px; font-weight: 600; letter-spacing: -0.01em; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dm-phone .ap-listen-top .ap-status { flex: none; min-height: 28px; padding: 0 11px; font-size: 13px; }
+/* The lines stack from the bottom and scroll inside the phone. margin-top on
+   the first line, not justify-content: a flex column justified to the end
+   cannot scroll back to its overflow. */
+.dm-phone-caps { justify-content: flex-start; padding: 18px 18px 22px; gap: 14px; overflow-y: auto; overscroll-behavior: contain; }
+.dm-phone-caps > :first-child { margin-top: auto; }
+.dm-phone-caps .ap-cap-now { font-size: 1.35em; }
+.dm-phone-caps .ap-cap-now::before { top: 0; }
+.dm-phone-empty { font-size: 0.95em; line-height: 1.55; font-style: italic; color: var(--faint); }
+.dm-phone .ap-player { position: static; padding: 10px 16px 18px; }
+.dm-phone .ap-play { width: 48px; height: 48px; font-size: 20px; }
+.dm-phone .ap-player-label strong { font-size: 14px; }
+.dm-phone .ap-player-label span { font-size: 12.5px; }
+.dm-phone-sizes { display: flex; gap: 2px; }
+.dm-phone-sizes span { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 9px; color: var(--muted); font-weight: 700; font-size: 14px; }
+.dm-phone-sizes span.on { color: var(--ink); background: color-mix(in srgb, var(--ink) 8%, transparent); }
 
 /* ── Live ───────────────────────────────────────────────────────────────── */
+/* Controls and the ask on the left; the phone and the way onto your own phone on the right. */
+.dm-c-live { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: 'ctl pew' 'ask pew' 'ask qr'; gap: 20px; align-items: start; }
+.dm-c-ctl { grid-area: ctl; }
+.dm-c-live .dm-c-pew { grid-area: pew; }
+.dm-qr-row { grid-area: qr; display: flex; justify-content: center; }
+.dm-c-ask { grid-area: ask; }
+.dm-root .dm-controls { padding: clamp(18px, 2.2vw, 26px); gap: 20px; }
 .dm-live-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
 .dm-dirlabel { display: inline-flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; }
 .dm-dirlabel svg { width: 13px; height: 13px; color: var(--accent); }
@@ -109,27 +106,45 @@
 .dm-tap strong { color: var(--accent); font-weight: 600; }
 .dm-tap:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-/* ── QR ─────────────────────────────────────────────────────────────────── */
-.dm-root .dm-qr { margin-top: 20px; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 24px; align-items: center; padding: clamp(18px, 2.2vw, 26px); }
-.dm-qr-code { width: 132px; height: 132px; border-radius: 12px; background: #fff; padding: 8px; border: 1px solid var(--line); }
-.dm-qr h2 { font-size: 20px; font-weight: 600; letter-spacing: -0.015em; }
-.dm-qr p { margin-top: 8px; color: var(--muted); font-size: 15px; line-height: 1.55; max-width: 48ch; }
-.dm-qr-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 14px; }
-.dm-link-chip { font-family: var(--font-mono, monospace); font-size: 13px; color: var(--muted); padding: 8px 12px; border-radius: 999px; border: 1px dashed var(--line-strong); overflow-wrap: anywhere; }
+/* The way onto your own phone. */
+.dm-qr-mini { display: flex; align-items: center; gap: 16px; max-width: 440px; }
+.dm-qr-code { width: 96px; height: 96px; flex: none; border-radius: 12px; background: #fff; padding: 6px; border: 1px solid var(--line); }
+.dm-qr-mini strong { display: block; font-size: 15px; }
+.dm-qr-mini p { margin-top: 4px; font-size: 13.5px; line-height: 1.5; color: var(--muted); }
+.dm-qr-link { display: inline-flex; align-items: center; gap: 5px; min-height: 44px; margin: -2px 0 -8px; font-size: 13.5px; font-weight: 600; color: var(--accent); text-decoration: none; }
+.dm-qr-link svg { width: 12px; height: 12px; }
+.dm-only-phone { display: none; }
 
-/* ── End: the sign-in wall ──────────────────────────────────────────────── */
+/* ── The ask (DemoAsk.tsx) ──────────────────────────────────────────────── */
+.dm-root .dm-ask { padding: clamp(18px, 2.2vw, 26px); animation: v2-rise 0.5s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.dm-ask .v2-eyebrow { margin-bottom: 8px; }
+.dm-ask h3 { font-size: 22px; font-weight: 600; letter-spacing: -0.02em; }
+.dm-ask > p { margin-top: 8px; color: var(--muted); font-size: 15px; line-height: 1.55; }
+.dm-mini-form { gap: 12px; margin-top: 16px; }
+.dm-mini-form .v2-form-submit { width: 100%; }
+.dm-mini-form .v2-form-note { margin-top: 0; }
+.dm-hp { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
+/* The end: the same card, centred and on the form-card ground. */
+.dm-root .dm-c-end { max-width: 640px; margin: 20px auto 0; padding: clamp(24px, 4vw, 40px); text-align: center; align-items: center; background: radial-gradient(120% 60% at 50% -10%, var(--accent-soft), transparent 60%), var(--bg); border-radius: 28px; }
+.dm-c-end .v2-eyebrow { margin-bottom: 0; }
+.dm-c-end h3 { margin-top: 10px; font-size: clamp(26px, 3vw, 36px); letter-spacing: -0.025em; }
+.dm-c-end > p { max-width: 46ch; font-size: 16px; }
+.dm-c-end .dm-mini-form { width: 100%; max-width: 440px; text-align: left; }
+.dm-c-again { margin-top: 16px; text-align: center; font-size: 14.5px; }
+
+/* ── The sign-in wall ───────────────────────────────────────────────────── */
 .dm-root .dm-end { max-width: 640px; margin: 40px auto 0; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 14px; padding: clamp(24px, 4vw, 40px); }
 .dm-end .v2-eyebrow { margin-bottom: 0; }
 .dm-end h2 { font-size: clamp(26px, 3vw, 36px); letter-spacing: -0.025em; font-weight: 600; }
-.dm-end p { color: var(--muted); font-size: 16px; line-height: 1.55; max-width: 44ch; }
-.dm-end .dm-actions { flex-direction: row; justify-content: center; width: 100%; margin-top: 6px; }
-.dm-end .dm-actions .v2-btn { width: auto; min-width: 200px; }
+.dm-end > p { color: var(--muted); font-size: 16px; line-height: 1.55; max-width: 44ch; }
+.dm-actions { display: flex; flex-direction: row; justify-content: center; flex-wrap: wrap; gap: 10px; width: 100%; margin-top: 6px; }
+.dm-actions .v2-btn { min-width: 200px; min-height: 52px; }
+.dm-actions .v2-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 
-/* ── End: the desk, and the ask ─────────────────────────────────────────── */
+/* ── The desk, at the end ───────────────────────────────────────────────── */
 .dm-desk { margin-top: 56px; }
-.dm-closing { display: flex; justify-content: center; margin-top: 32px; }
 
-/* ── Audio settings (AudioSettings.tsx): the card's folded foot ─────────── */
+/* ── Audio settings (AudioSettings.tsx): a folded row ───────────────────── */
 .dm-audio { border-top: 1px solid var(--line); padding-top: 4px; }
 .dm-audio-toggle {
   width: 100%; display: flex; align-items: center; gap: 10px;
@@ -220,23 +235,32 @@
 
 /* ── Phones and narrow windows ──────────────────────────────────────────── */
 @media (max-width: 860px) {
-  .dm-deck { grid-template-columns: 1fr; }
-  .dm-root .dm-qr { grid-template-columns: 1fr; justify-items: start; }
-  .dm-end .dm-actions { flex-direction: column; }
-  .dm-end .dm-actions .v2-btn { width: 100%; }
+  .dm-c-pick { grid-template-columns: 1fr; gap: 28px; }
+  .dm-c-copy { max-width: none; }
+  .dm-big { max-width: none; }
+  .dm-c-pew { align-items: stretch; }
+  .dm-pew-cap { max-width: none; text-align: left; justify-content: flex-start; }
+  /* Already a phone: the listener as a plain card, no bezel. */
+  .dm-phone { width: auto; height: auto; min-height: 300px; border-radius: 18px; border: 1px solid var(--line); box-shadow: var(--shadow); }
+  .dm-phone-island { display: none; }
+  .dm-phone .ap-listen-top { padding-top: 14px; }
+  .dm-phone-caps { min-height: 170px; max-height: 60vh; }
+  .dm-c-live { grid-template-columns: 1fr; grid-template-areas: 'ctl' 'pew' 'qr' 'ask'; }
+  .dm-only-desk { display: none; }
+  .dm-only-phone { display: inline-flex; width: 100%; }
+  .dm-actions { flex-direction: column; }
+  .dm-actions .v2-btn { width: 100%; }
 }
 @media (max-width: 560px) {
   .dm-main { padding-top: 20px; padding-bottom: 56px; }
-  .dm-head h1 { font-size: 32px; }
-  .dm-pew .v2-try-visual { min-height: 0; }
-  .dm-captions { max-height: 60vh; }
+  .dm-c-copy h1 { font-size: 34px; }
+  .dm-c-dir .ap-seg button { padding: 0 6px; font-size: 13.5px; }
   .dm-root .dm-controls { padding: 18px 16px; }
-  .dm-root .dm-qr { padding: 18px 16px; }
   .dm-live-head .dm-left { margin-left: 0; width: 100%; }
   .dm-audio-fields { grid-template-columns: 1fr; }
   .dm-audio-sum { display: none; }
   .dm-audio-ask { justify-self: stretch; min-height: 44px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .dm-cap, .dm-spin, .dm-audio-panel { animation: none; }
+  .dm-ask, .dm-spin, .dm-audio-panel { animation: none; }
 }
