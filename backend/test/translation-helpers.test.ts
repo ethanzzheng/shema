@@ -7,6 +7,7 @@ import {
   stripMetaPreamble,
   extractJsonObject,
   salvageTranslation,
+  unwrapJsonTranslation,
   churchGlossaryFromEnv,
   glossaryEnvKey,
   SYSTEM_PROMPT_KO_EN,
@@ -182,6 +183,36 @@ test('salvageTranslation: unescapes standard JSON escapes', () => {
 test('salvageTranslation: null when no translation key', () => {
   assert.equal(salvageTranslation('I could not translate this.'), null);
   assert.equal(salvageTranslation('{"error": "nope"}'), null);
+});
+
+// The lines that reached a congregation and its transcript on 2026-11-29:
+// the model obeyed the Korean prompt's stale "JSON object" rule.
+test('unwrapJsonTranslation: takes the wrapper off a JSON-shaped answer', () => {
+  assert.equal(
+    unwrapJsonTranslation('{"translation":"Welcome also to the brothers sitting up front."}'),
+    'Welcome also to the brothers sitting up front.',
+  );
+  assert.equal(unwrapJsonTranslation('  {"translation": "Blessings to you."}  '), 'Blessings to you.');
+  assert.equal(unwrapJsonTranslation('```json\n{"translation": "Blessings to you."}\n```'), 'Blessings to you.');
+});
+
+test('unwrapJsonTranslation: falls back to salvage on an unescaped inner quote', () => {
+  assert.equal(
+    unwrapJsonTranslation('{"translation": "He said "come work for us" and I just went."}'),
+    'He said "come work for us" and I just went.',
+  );
+});
+
+test('unwrapJsonTranslation: an empty translation is an empty response, not the braces', () => {
+  assert.equal(unwrapJsonTranslation('{"translation": ""}'), '');
+  assert.equal(unwrapJsonTranslation('{"translation":"   "}'), '');
+});
+
+test('unwrapJsonTranslation: leaves plain text alone, braces or not', () => {
+  assert.equal(unwrapJsonTranslation('Welcome. We\'re so glad you came.'), null);
+  assert.equal(unwrapJsonTranslation('{braces} are not JSON here.'), null);
+  assert.equal(unwrapJsonTranslation('{"error": "nope"}'), null);
+  assert.equal(unwrapJsonTranslation(''), null);
 });
 
 test('salvageTranslation: null for empty value', () => {

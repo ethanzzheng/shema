@@ -357,6 +357,30 @@ export function salvageTranslation(raw: string): string | null {
 }
 
 /**
+ * The model was asked for plain text but answered `{"translation": "…"}`.
+ * The Korean prompts still end with the old "your entire response must be
+ * the JSON object" rule, and once in a while the model obeys it: on one
+ * service two lines reached the pews and the transcript with their braces
+ * on. The prompt is left exactly as it is (its cached prefix must stay
+ * byte-identical for the pilot); the wrapper comes off here instead.
+ *
+ * Only an object whose first key is "translation" counts, so a line that
+ * merely starts with a brace is left alone. Returns null for anything else;
+ * an empty string when the object's translation is empty (an empty response).
+ */
+export function unwrapJsonTranslation(text: string): string | null {
+  const t = text.trim();
+  if (!/^(?:```(?:json)?\s*)?\{\s*"translation"\s*:/.test(t)) return null;
+  try {
+    const obj = JSON.parse(extractJsonObject(t)) as { translation?: unknown };
+    if (typeof obj.translation === 'string') return obj.translation.trim();
+  } catch {
+    /* an unescaped quote inside the translation: string surgery below */
+  }
+  return salvageTranslation(t) ?? '';
+}
+
+/**
  * Chinese → English only. Fast Chinese preachers left no slack: the English
  * took 90-97% as long as the sermon (Korean: 81%), so every delay became
  * permanent and the listener fell further behind all service. Measured on
@@ -681,6 +705,13 @@ export class ClaudeTranslator {
         // salvageTranslation had to exist. The model is asked for bare text, so
         // only stray wrapping quotes need trimming.
         let translated = raw.trim();
+        // Every direction: a `{"translation": "…"}` answer loses its wrapper
+        // rather than being spoken and stored with the braces on.
+        const unwrapped = unwrapJsonTranslation(translated);
+        if (unwrapped !== null) {
+          console.warn('[Translation] Unwrapped JSON-wrapped output:', translated.slice(0, 80));
+          translated = unwrapped;
+        }
         // Only unwrap quotes that enclose the WHOLE translation. Stripping each
         // end independently broke real quoted speech: 'But Jesus said, "Love one
         // another."' lost its closing quote and went out unbalanced — and this
