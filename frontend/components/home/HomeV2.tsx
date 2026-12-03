@@ -415,7 +415,7 @@ export default function HomeV2({ selected, onSelect, hero, holdRef, reduced, fli
     : LANG_ORDER.flatMap((id) => LANGS[id].glossary.slice(0, 2).map((g) => ({ ...g, lang: id })));
 
   return (
-    <div className="v2">
+    <div className="v2 v2-light">
       <nav className="v2-nav">
         <a href="#top" className="v2-brand"><ShemaMark /><span className="v2-brand-name">Shema</span></a>
         <div className="v2-nav-links">

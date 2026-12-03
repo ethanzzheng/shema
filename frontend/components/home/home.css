@@ -114,7 +114,10 @@ html:has(.v2), body:has(.v2) { overflow-x: clip; }
   overflow-x: clip;
 }
 @media (prefers-color-scheme: dark) {
-  .v2 {
+  /* The device's dark setting, unless the page is always light (.v2-light: the
+     marketing pages). :where keeps this at one class, so the kiosk's own token
+     block still wins. */
+  .v2:where(:not(.v2-light)) {
     --bg: #0E0E0F;
     --surface: #171718;
     --ink: #F2F2F2;
@@ -140,6 +143,8 @@ body:has(.v2) { background: #F7F7F7; }
 @media (prefers-color-scheme: dark) {
   body:has(.v2) { background: #0E0E0F; }
 }
+/* The marketing pages are always light, whatever the device prefers. */
+body:has(.v2-light) { background: #F7F7F7; }
 .v2 ::selection { background: var(--accent-soft); }
 /* Korean wraps between words, not inside them (못했 / 습니다). */
 .v2 [lang='ko'] { word-break: keep-all; overflow-wrap: anywhere; }
