@@ -68,9 +68,25 @@ test('Scribe: settings and keyterms go in the URL; audio held until the session 
   assert.equal(u.searchParams.get('vad_silence_threshold_secs'), '0.5');
   assert.equal(u.searchParams.get('no_verbatim'), 'true');
   assert.deepEqual(u.searchParams.getAll('keyterms'), ['圣灵', '腓立比书']);
+  // The production defaults: Scribe v2 Realtime, committing on silence.
+  assert.equal(u.searchParams.get('model_id'), 'scribe_v2_realtime');
+  assert.equal(u.searchParams.get('commit_strategy'), 'vad');
   const m = srv.conns[0].msgs[0];
   assert.equal(m.message_type, 'input_audio_chunk');
   assert.equal(Buffer.from(m.audio_base_64, 'base64')[0], 2);
+  s.disconnect();
+  srv.wss.close();
+});
+
+test('Scribe: v3 Live and turn prediction go in the URL when asked for', async () => {
+  const srv = await fakeScribe();
+  const s = scribe(srv.url, [], { modelId: 'scribe_v3_live', commitStrategy: 'turn_prediction' });
+  s.connect();
+  s.sendAudio(Buffer.alloc(3200, 2));
+  await until(() => srv.conns[0]?.msgs.length === 1);
+  const u = new URL(srv.conns[0].url, 'ws://x');
+  assert.equal(u.searchParams.get('model_id'), 'scribe_v3_live');
+  assert.equal(u.searchParams.get('commit_strategy'), 'turn_prediction');
   s.disconnect();
   srv.wss.close();
 });

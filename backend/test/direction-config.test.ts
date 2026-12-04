@@ -11,8 +11,36 @@ import {
   normalizeDirection,
   resolveTtsModelId,
   resolveTtsVoiceId,
+  resolveScribe,
 } from '../src/direction-config';
 import { Session } from '../src/session';
+
+describe('resolveScribe', () => {
+  test('Chinese directions default to Scribe v2 Realtime committing on silence; Korean has no Scribe', () => {
+    for (const d of ['zh-en', 'yue-en'] as const) {
+      const sc = resolveScribe(d, {});
+      assert.equal(sc?.modelId, 'scribe_v2_realtime');
+      assert.equal(sc?.commitStrategy, 'vad');
+    }
+    assert.equal(resolveScribe('ko-en', {}), undefined);
+    assert.equal(resolveScribe('en-ko', {}), undefined);
+  });
+
+  test('SCRIBE_MODEL_<X> and SCRIBE_COMMIT_<X> move one direction without touching the other', () => {
+    const env = { SCRIBE_MODEL_YUE: 'scribe_v3_live', SCRIBE_COMMIT_YUE: 'turn_prediction' };
+    const yue = resolveScribe('yue-en', env);
+    assert.equal(yue?.modelId, 'scribe_v3_live');
+    assert.equal(yue?.commitStrategy, 'turn_prediction');
+    assert.equal(yue?.languageCode, 'yue');
+    const zh = resolveScribe('zh-en', env);
+    assert.equal(zh?.modelId, 'scribe_v2_realtime');
+    assert.equal(zh?.commitStrategy, 'vad');
+  });
+
+  test('an unknown commit strategy falls back to silence', () => {
+    assert.equal(resolveScribe('zh-en', { SCRIBE_COMMIT_ZH: 'whatever' })?.commitStrategy, 'vad');
+  });
+});
 
 describe('normalizeDirection', () => {
   test('anything but en-ko is ko-en (the legacy default)', () => {

@@ -50,6 +50,7 @@ import {
   resolveSttProvider,
   useBoundaryOracle,
   isChinese,
+  resolveScribe,
 } from './direction-config';
 
 const ELEVENLABS_API_KEY = process.env.ELEVENLABS_API_KEY!;
@@ -762,11 +763,15 @@ export function handleBroadcasterConnection(ws: WebSocket, session: Session): vo
       // congregations read Traditional, so the desk, the captions and the
       // transcript get Traditional unless YUE_SCRIPT=simplified.
       const traditional = direction === 'yue-en' && process.env.YUE_SCRIPT !== 'simplified';
+      // Model and commit strategy, with SCRIBE_MODEL_<X> / SCRIBE_COMMIT_<X> overrides.
+      const scribeCfg = resolveScribe(direction) ?? cfg.scribe;
       const scribe: ScribeSTT = new ScribeSTT({
         apiKey: ELEVENLABS_API_KEY,
         languageCode: cfg.scribe.languageCode,
         vadSilenceSecs: cfg.scribe.vadSilenceSecs,
         noVerbatim: cfg.scribe.noVerbatim,
+        modelId: scribeCfg.modelId,
+        commitStrategy: scribeCfg.commitStrategy,
         // Scribe writes Simplified, so its bias terms are folded to match.
         keyterms: [...new Set(keyterms.map(foldToSimplified))],
         transform: traditional ? toHongKongScript : undefined,

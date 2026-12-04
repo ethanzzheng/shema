@@ -96,6 +96,25 @@ export interface ScribeConfig {
   vadSilenceSecs: number;
   /** Scribe drops fillers and false starts itself (no_verbatim). */
   noVerbatim: boolean;
+  /** scribe_v2_realtime (default) or scribe_v3_live; the env var wins. */
+  modelId?: string;
+  modelEnvVar?: string;
+  /** 'vad' (default) or 'turn_prediction' (v3 Live only); the env var wins. */
+  commitStrategy?: 'vad' | 'turn_prediction';
+  commitEnvVar?: string;
+}
+
+/** Scribe's settings for this direction, with the per-direction env overrides applied. */
+export function resolveScribe(
+  direction: Direction,
+  env: NodeJS.ProcessEnv = process.env,
+): ScribeConfig | undefined {
+  const sc = DIRECTION_CONFIGS[direction].scribe;
+  if (!sc) return undefined;
+  const model = (sc.modelEnvVar && env[sc.modelEnvVar]) || sc.modelId || 'scribe_v2_realtime';
+  const commitRaw = (sc.commitEnvVar && env[sc.commitEnvVar]) || sc.commitStrategy || 'vad';
+  const commit = commitRaw === 'turn_prediction' ? 'turn_prediction' : 'vad';
+  return { ...sc, modelId: model, commitStrategy: commit };
 }
 
 export const DIRECTION_CONFIGS: Record<Direction, DirectionConfig> = {
@@ -152,7 +171,7 @@ export const DIRECTION_CONFIGS: Record<Direction, DirectionConfig> = {
     // settings above stay for STT_PROVIDER_ZH=deepgram and for the fallback.
     sttProvider: 'scribe',
     sttProviderEnvVar: 'STT_PROVIDER_ZH',
-    scribe: { languageCode: 'zho', vadSilenceSecs: 0.5, noVerbatim: true },
+    scribe: { languageCode: 'zho', vadSilenceSecs: 0.5, noVerbatim: true, modelEnvVar: 'SCRIBE_MODEL_ZH', commitEnvVar: 'SCRIBE_COMMIT_ZH' },
     sourceLang: 'zh',
     targetLang: 'en',
     sourceLabel: 'Mandarin Chinese',
@@ -186,7 +205,7 @@ export const DIRECTION_CONFIGS: Record<Direction, DirectionConfig> = {
   'yue-en': {
     sttProvider: 'scribe',
     sttProviderEnvVar: 'STT_PROVIDER_YUE',
-    scribe: { languageCode: 'yue', vadSilenceSecs: 0.5, noVerbatim: true },
+    scribe: { languageCode: 'yue', vadSilenceSecs: 0.5, noVerbatim: true, modelEnvVar: 'SCRIBE_MODEL_YUE', commitEnvVar: 'SCRIBE_COMMIT_YUE' },
     sttLanguage: 'zh-HK',
     sttModel: 'nova-3',
     sttSmartFormat: false,

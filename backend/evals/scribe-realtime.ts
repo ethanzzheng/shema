@@ -52,6 +52,9 @@ const pcm = execFileSync('ffmpeg', [
 const vad = Number(arg('--vad-silence', '0.5'));
 const noVerbatim = process.argv.includes('--no-verbatim');
 const maxCommitSec = Number(arg('--max-commit', '10'));
+// --model scribe_v2_realtime | scribe_v3_live; --commit vad | turn_prediction (v3 Live only).
+const modelId = arg('--model', 'scribe_v2_realtime');
+const commitStrategy = (arg('--commit', 'vad') === 'turn_prediction' ? 'turn_prediction' : 'vad') as 'vad' | 'turn_prediction';
 const msgs: Record<string, unknown>[] = [];
 let t0 = 0;
 const clock = () => +((Date.now() - t0) / 1000).toFixed(3);
@@ -64,6 +67,8 @@ const stt = new ScribeSTT({
   vadSilenceSecs: vad,
   noVerbatim,
   maxCommitSec,
+  modelId,
+  commitStrategy,
   keyterms: arg('--keyterms') ? arg('--keyterms').split(',') : [],
   onTranscript: (e) => {
     msgs.push({
@@ -91,7 +96,7 @@ async function main(): Promise<void> {
   fs.writeFileSync(path.join(dir, 'messages.jsonl'), msgs.map((m) => JSON.stringify(m)).join('\n') + '\n');
   fs.writeFileSync(path.join(dir, 'summary.json'), JSON.stringify({
     label, media, room: label, mode: 'smooth', direction, audioSeconds: durationSec, audioStartT: 0,
-    startSec, stt: 'scribe_v2_realtime', vadSilence: vad, noVerbatim, maxCommitSec, finishedAt: new Date().toISOString(),
+    startSec, stt: modelId, commitStrategy, vadSilence: vad, noVerbatim, maxCommitSec, finishedAt: new Date().toISOString(),
   }, null, 2));
   console.log(`[scribe] ${msgs.length - 1} commits → ${dir}`);
   process.exit(0);

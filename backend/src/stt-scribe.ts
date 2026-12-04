@@ -34,6 +34,8 @@ export class ScribeSTT implements SpeechToText {
   private readonly vadSilenceSecs: number;
   private readonly noVerbatim: boolean;
   private readonly keyterms: string[];
+  private readonly modelId: string;
+  private readonly commitStrategy: 'vad' | 'turn_prediction';
   private readonly baseUrl: string;
   private readonly onTranscript: (event: TranscriptEvent) => void;
   private readonly onError: (err: Error) => void;
@@ -107,6 +109,14 @@ export class ScribeSTT implements SpeechToText {
     noVerbatim: boolean;
     keyterms?: string[];
     transform?: (text: string) => string;
+    /** scribe_v2_realtime (default) or scribe_v3_live. */
+    modelId?: string;
+    /**
+     * How Scribe decides a segment is done: 'vad' (silence) or, on models
+     * that predict turns, 'turn_prediction' (silence, or the model judging
+     * the speaker has finished). Default 'vad'.
+     */
+    commitStrategy?: 'vad' | 'turn_prediction';
     /** Test seam only. */
     baseUrl?: string;
     onTranscript: (event: TranscriptEvent) => void;
@@ -123,6 +133,8 @@ export class ScribeSTT implements SpeechToText {
     this.vadSilenceSecs = opts.vadSilenceSecs;
     this.noVerbatim = opts.noVerbatim;
     this.keyterms = (opts.keyterms ?? []).map((k) => k.trim()).filter(Boolean);
+    this.modelId = opts.modelId ?? 'scribe_v2_realtime';
+    this.commitStrategy = opts.commitStrategy ?? 'vad';
     this.transform = opts.transform ?? ((t) => t);
     this.baseUrl = opts.baseUrl ?? 'wss://api.elevenlabs.io/v1/speech-to-text/realtime';
     this.onTranscript = opts.onTranscript;
@@ -144,10 +156,10 @@ export class ScribeSTT implements SpeechToText {
   private openConnection(): void {
     if (!this.running) return;
     const params = new URLSearchParams({
-      model_id: 'scribe_v2_realtime',
+      model_id: this.modelId,
       language_code: this.languageCode,
       audio_format: 'pcm_16000',
-      commit_strategy: 'vad',
+      commit_strategy: this.commitStrategy,
       vad_silence_threshold_secs: String(this.vadSilenceSecs),
       include_timestamps: 'true',
       ...(this.noVerbatim ? { no_verbatim: 'true' } : {}),
@@ -155,7 +167,7 @@ export class ScribeSTT implements SpeechToText {
     for (const k of this.keyterms) params.append('keyterms', k);
 
     console.log(
-      `[STT] Connecting to Scribe (${this.languageCode}, silence ${this.vadSilenceSecs}s` +
+      `[STT] Connecting to Scribe (${this.modelId}, ${this.languageCode}, ${this.commitStrategy}, silence ${this.vadSilenceSecs}s` +
         `${this.noVerbatim ? ', no fillers' : ''}, ${this.keyterms.length} keyterms)`,
     );
     const ws = new WebSocket(`${this.baseUrl}?${params}`, { headers: { 'xi-api-key': this.apiKey } });
