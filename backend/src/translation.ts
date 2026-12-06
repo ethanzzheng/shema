@@ -286,9 +286,14 @@ export function looksLikeMetaCommentary(text: string): boolean {
  * And on Mandarin: 'The previous segment ended "...", and this one starts
  * " ", which is most likely the tail of " ". So I translate it as "your
  * word." your word, we ask the Holy Spirit to quiet our hearts.'
+ * And a self-correction, on Cantonese: 'He was very happy, because he was
+ * against Christianity. This Christian, this church leader, was one more of
+ * them gone. Wait, I should only translate what was said. He was very happy,
+ * because he was anti-Christian. This Christian, this church leader.' The
+ * marker's sentence and everything before it go; the corrected text stays.
  */
 const META_PREAMBLE =
-  /\btranslat(?:e|ing) (?:only )?(?:this|the) (?:new )?(?:segment|input)\b|\b(?:this|the) (?:segment|input)\b|\bI(?:'ll| will) (?:only )?translate (?:what|the part)\b|\bthe previous segment\b|\bso I(?:'ll)? translate (?:it|this|that) as\b/gi;
+  /\btranslat(?:e|ing) (?:only )?(?:this|the) (?:new )?(?:segment|input)\b|\b(?:this|the) (?:segment|input)\b|\bI(?:'ll| will) (?:only )?translate (?:what|the part)\b|\bthe previous segment\b|\bso I(?:'ll)? translate (?:it|this|that) as\b|\bI should (?:only |just )?translate\b/gi;
 export function stripMetaPreamble(text: string): string {
   let last = -1;
   for (const m of text.matchAll(META_PREAMBLE)) last = (m.index ?? 0) + m[0].length;
@@ -529,7 +534,10 @@ export class ClaudeTranslator {
     // deployment, so the Korean services that run every Sunday only change
     // when someone chooses to.
     const briefOn = process.env.SERMON_BRIEF ? process.env.SERMON_BRIEF === '1' : isChinese(direction);
-    this.brief = briefOn ? new SermonBrief(apiKey, this.srcLabel, this.tgtLabel) : null;
+    // Chinese keeps a people-with-gender line: spoken tā / 佢 does not say.
+    this.brief = briefOn
+      ? new SermonBrief(apiKey, this.srcLabel, this.tgtLabel, undefined, undefined, isChinese(direction))
+      : null;
   }
 
   async translate(

@@ -16,7 +16,7 @@
  *   npx tsx evals/chunk-replay.ts --label yue-kwok-base --variant hold8 \
  *     --tuning '{"maxHoldMs":8000}' [--mode smooth] [--no-translate]
  *     [--direction yue-en] [--no-oracle] [--oracle-model <id>] [--no-pace]
- *     [--speed 1.08]
+ *     [--speed 1.08] [--interims] [--model-length]
  *
  * --direction replays a run as another direction (Cantonese runs were
  * recorded on zh-en with zh-HK recognition). The completeness check runs for
@@ -186,8 +186,38 @@ async function main(): Promise<void> {
       await new Promise((r) => setImmediate(r));
     }
   };
+  // --interims: the recogniser's partials, which Scribe runs did not record.
+  // Scribe sends one every few hundred ms while anyone speaks, so they are
+  // rebuilt from each final's word times: an interim every 250 ms from its
+  // first word to its last, each about 0.4 s after the speech it reports.
+  // The chunker only uses an interim as "still talking", so the text is a
+  // growing prefix of the final. The live pipeline forwards Scribe partials
+  // as interims since the same change; replays without this flag model the
+  // pipeline before it.
+  const INTERIM_LAG_MS = 400;
+  type Ev = { at: number; final?: Msg; interim?: string };
+  const events: Ev[] = [];
+  // A run recorded after the recorder kept partials has the real ones.
+  const recorded = msgs.filter((m) => m.src === 'broadcaster' && m.type === 'transcript' && m.isFinal === false && String(m.korean ?? '').trim());
+  if (has('--interims') && recorded.length > 0) {
+    for (const m of recorded) events.push({ at: Math.round(m.t * 1000), interim: String(m.korean) });
+  }
   for (const f of finals) {
     const at = Math.round(f.t * 1000);
+    events.push({ at, final: f });
+    if (has('--interims') && recorded.length === 0 && typeof f.firstWordSec === 'number' && typeof f.lastWordEndSec === 'number') {
+      const text = String(f.korean ?? '');
+      const from = Math.round(f.firstWordSec * 1000) + INTERIM_LAG_MS;
+      const to = Math.min(Math.round(f.lastWordEndSec * 1000) + INTERIM_LAG_MS, at - 1);
+      for (let t = from; t <= to; t += 250) {
+        const frac = to > from ? (t - from) / (to - from) : 1;
+        events.push({ at: t, interim: text.slice(0, Math.max(1, Math.ceil(frac * text.length))) });
+      }
+    }
+  }
+  events.sort((a, b) => a.at - b.at);
+  for (const ev of events) {
+    const at = ev.at;
     // Small steps, so a completeness check started between finals is answered
     // at the right simulated moment.
     while (now < at) {
@@ -196,6 +226,11 @@ async function main(): Promise<void> {
       now += step;
       await flush();
     }
+    if (ev.interim !== undefined) {
+      await chunker.feed(ev.interim, false);
+      continue;
+    }
+    const f = ev.final!;
     // Silence after the last word: known the moment the final arrives.
     const pauseAfterMs =
       typeof f.audioEndSec === 'number' && typeof f.lastWordEndSec === 'number'
@@ -233,6 +268,13 @@ async function main(): Promise<void> {
   const behind: number[] = [];
   const rate = voiceRate(srcDir, msgs);
   const fbDelay = firstByteDelay(msgs);
+  // English characters per source character, from the source run's real
+  // translations (or a replay's), for --model-length. A recognition-only run
+  // has none: four judged Chinese replays measured 2.70-3.32, median 2.76.
+  const pairs = msgs.filter((m) => m.src === 'broadcaster' && m.type === 'translation' && String(m.sermon ?? '').length > 0);
+  const enPerSrcChar = pairs.length
+    ? pairs.reduce((s, m) => s + String(m.sermon).length, 0) / Math.max(1, pairs.reduce((s, m) => s + String(m.korean ?? '').length, 0))
+    : isChinese(direction) ? 2.76 : 1.0;
   let currentRef: ScriptureRef | null = null;
   let refAge = 0;
   let lastEmit = 0;
@@ -244,7 +286,14 @@ async function main(): Promise<void> {
     else if (currentRef && ++refAge > 12) currentRef = null;
     let english = '';
     let ms = 1200;
-    if (!has('--no-translate')) {
+    if (has('--model-length')) {
+      // Free timing model: no translation, but an English stand-in of the
+      // length the run's real translations had per source character, so the
+      // clip lengths, the queue behind them and timing-report.ts all work.
+      // The judges cannot run on it.
+      english = 'x'.repeat(Math.round(c.text.length * enPerSrcChar));
+      ms = liveLatency;
+    } else if (!has('--no-translate')) {
       const t = Date.now();
       const behindSec = behindAt(c.at);
       behind.push(behindSec);
@@ -270,6 +319,7 @@ async function main(): Promise<void> {
   fs.writeFileSync(path.join(outDir, 'messages.jsonl'), out.map((m) => JSON.stringify(m)).join('\n') + '\n');
   fs.writeFileSync(path.join(outDir, 'summary.json'), JSON.stringify({
     ...summary, direction, label: `${label}~${variant}`, replayOf: label, tuning, mode, prompt: addendumFile || null,
+    interims: has('--interims') ? (recorded.length > 0 ? 'recorded' : 'rebuilt') : false,
     oracle: oracle ? { calls: oracleCalls, cached: oracleCached, p50Ms: median(oracleMs) } : null,
     pace, speed, behindP50: +median(behind).toFixed(1),
     modelled: { secPerChar: +rate.toFixed(4), firstByteDelay: +fbDelay.toFixed(2), gatingTranslateMs: Math.round(liveLatency) },

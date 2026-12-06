@@ -187,6 +187,82 @@ test('zh chunker VALIDATION: a 的-modifier is not shipped without its head noun
   }
 });
 
+test('zh chunker: a punctuated scrap waits for the sentence it belongs to', async () => {
+  // Scribe committed "我。" on its own; spoken alone it is a one-word clip.
+  mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  const { chunker, dispatched } = makeZh();
+  try {
+    await chunker.feed('我。', true);
+    mock.timers.tick(400); // past completeMs
+    await flush();
+    assert.equal(dispatched.length, 0, 'a two-character "sentence" must not ship after the complete-sentence beat');
+    await chunker.feed('第一，我们要彼此相爱。', true);
+    await flush();
+    assert.deepEqual(dispatched, ['我。第一，我们要彼此相爱。']);
+  } finally {
+    mock.timers.reset();
+  }
+});
+
+test('zh chunker: a punctuated scrap still ships alone after a real silence', async () => {
+  mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  const { chunker, dispatched } = makeZh();
+  try {
+    await chunker.feed('阿们。', true);
+    mock.timers.tick(2400);
+    await flush();
+    assert.equal(dispatched.length, 0);
+    mock.timers.tick(200);
+    await flush();
+    assert.deepEqual(dispatched, ['阿们。']);
+  } finally {
+    mock.timers.reset();
+  }
+});
+
+test('zh chunker: an interim while the pastor keeps talking holds an unfinished buffer', async () => {
+  // Scribe committed a trailing-off ("——") and the pastor restarted at once;
+  // its partials now reach the chunker as interims, so the incomplete timer
+  // measures silence, not time since the commit.
+  mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  const { chunker, dispatched } = makeZh();
+  try {
+    await chunker.feed('在讲到爱人之道的时候，《罗马书》——', true);
+    for (let i = 0; i < 24; i++) {
+      mock.timers.tick(250);
+      await chunker.feed('第14章讲到'.slice(0, 1 + (i % 5)), false);
+    }
+    await flush();
+    assert.equal(dispatched.length, 0, 'shipped while speech was still arriving');
+    await chunker.feed('第14章讲到什么？', true);
+    await flush();
+    mock.timers.tick(400);
+    await flush();
+    assert.deepEqual(dispatched, ['在讲到爱人之道的时候，《罗马书》——第14章讲到什么？']);
+  } finally {
+    mock.timers.reset();
+  }
+});
+
+test('zh chunker: a long unpunctuated run-on ships its complete clauses and keeps the live tail', async () => {
+  // The CBCGL stammer: 76 characters, commas, no sentence end, the pastor
+  // still talking. Past softChars the head ships at the last clause boundary.
+  mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  const { chunker, dispatched } = makeZh();
+  try {
+    const runOn = '我们就在这用这个爱的五种语言，我们在检讨的时候就发现，有的时候我们爱妻子的方式，妻子觉得被爱的方式常常是错位的，所以我们';
+    assert.ok(runOn.length >= 60);
+    await chunker.feed(runOn, true);
+    await flush();
+    assert.equal(dispatched.length, 1, `relief must ship one head: ${JSON.stringify(dispatched)}`);
+    assert.ok(runOn.startsWith(dispatched[0]), 'the head is a prefix of the buffer');
+    assert.ok(dispatched[0].length >= 20 && dispatched[0].length < runOn.length, `head length ${dispatched[0].length}`);
+    assert.ok(/[，,]$/.test(dispatched[0]) || dispatched[0].length < runOn.length, 'cut at a clause boundary');
+  } finally {
+    mock.timers.reset();
+  }
+});
+
 test('zh chunker CONTROL: a complete sentence is not delayed', async () => {
   mock.timers.enable({ apis: ['setTimeout', 'Date'] });
   const { chunker, dispatched } = makeZh();

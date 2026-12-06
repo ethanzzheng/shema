@@ -36,6 +36,7 @@ export class ScribeSTT implements SpeechToText {
   private readonly keyterms: string[];
   private readonly modelId: string;
   private readonly commitStrategy: 'vad' | 'turn_prediction';
+  private readonly multilangMode: boolean;
   private readonly baseUrl: string;
   private readonly onTranscript: (event: TranscriptEvent) => void;
   private readonly onError: (err: Error) => void;
@@ -117,6 +118,12 @@ export class ScribeSTT implements SpeechToText {
      * the speaker has finished). Default 'vad'.
      */
     commitStrategy?: 'vad' | 'turn_prediction';
+    /**
+     * Scribe's mixed-language mode, for speech that switches language
+     * mid-sentence (Hong Kong preachers drop English words into Cantonese
+     * constantly). Default off: language_code alone, as measured.
+     */
+    multilangMode?: boolean;
     /** Test seam only. */
     baseUrl?: string;
     onTranscript: (event: TranscriptEvent) => void;
@@ -135,6 +142,7 @@ export class ScribeSTT implements SpeechToText {
     this.keyterms = (opts.keyterms ?? []).map((k) => k.trim()).filter(Boolean);
     this.modelId = opts.modelId ?? 'scribe_v2_realtime';
     this.commitStrategy = opts.commitStrategy ?? 'vad';
+    this.multilangMode = opts.multilangMode ?? false;
     this.transform = opts.transform ?? ((t) => t);
     this.baseUrl = opts.baseUrl ?? 'wss://api.elevenlabs.io/v1/speech-to-text/realtime';
     this.onTranscript = opts.onTranscript;
@@ -163,12 +171,13 @@ export class ScribeSTT implements SpeechToText {
       vad_silence_threshold_secs: String(this.vadSilenceSecs),
       include_timestamps: 'true',
       ...(this.noVerbatim ? { no_verbatim: 'true' } : {}),
+      ...(this.multilangMode ? { multilang_mode: 'true' } : {}),
     });
     for (const k of this.keyterms) params.append('keyterms', k);
 
     console.log(
       `[STT] Connecting to Scribe (${this.modelId}, ${this.languageCode}, ${this.commitStrategy}, silence ${this.vadSilenceSecs}s` +
-        `${this.noVerbatim ? ', no fillers' : ''}, ${this.keyterms.length} keyterms)`,
+        `${this.noVerbatim ? ', no fillers' : ''}${this.multilangMode ? ', mixed languages' : ''}, ${this.keyterms.length} keyterms)`,
     );
     const ws = new WebSocket(`${this.baseUrl}?${params}`, { headers: { 'xi-api-key': this.apiKey } });
     this.ws = ws;
@@ -233,7 +242,18 @@ export class ScribeSTT implements SpeechToText {
       return;
     }
     if (type === 'partial_transcript') {
-      this.pendingPartial = String(msg.text ?? '');
+      // What Scribe has heard since its last commit. Passed on as an interim,
+      // the way a Deepgram interim is: the chunker re-arms its patience while
+      // the speaker is still talking, and listeners get provisional captions.
+      // Before this, Scribe's partials went nowhere, so the chunker's
+      // incomplete-sentence timer ran from the last commit even while the
+      // pastor kept speaking: every broken cut in the judged Chinese runs
+      // was a trailing-off ("——", "......") shipped alone 5s after its commit
+      // while the next words were already being spoken and had not committed
+      // yet (Scribe commits at a 0.5s silence or the 10s cap).
+      const partial = String(msg.text ?? '');
+      this.pendingPartial = partial;
+      if (partial.trim()) this.onTranscript({ text: this.transform(partial), isFinal: false, timestamp: Date.now() });
       return;
     }
     if (type === 'committed_transcript' || type === 'warning') return;

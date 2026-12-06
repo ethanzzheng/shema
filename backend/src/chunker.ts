@@ -122,6 +122,12 @@ const BOUNDARY_DETECTORS: Record<Direction, BoundaryDetector> = {
     holdsForHead: endsDanglingZh,
     splitSafe: splitLastClauseZh,
     splitWhenExpired: true,
+    // Run-on relief past softChars (set per mode; off when absent): the
+    // longest head that ends at a clause boundary ships, the live tail stays.
+    // Once interims kept a buffer open while the pastor talked on, a 76-
+    // character stammered run-on became one 12s clip that everything behind
+    // it queued up for.
+    clauseRelief: (t) => splitLastClauseZh(t, 20),
     joiner: '',
     tinyChars: 6,
   },
@@ -133,6 +139,7 @@ const BOUNDARY_DETECTORS: Record<Direction, BoundaryDetector> = {
     holdsForHead: endsDanglingYue,
     splitSafe: splitLastClauseYue,
     splitWhenExpired: true,
+    clauseRelief: (t) => splitLastClauseYue(t, 20),
     joiner: '',
     tinyChars: 6,
   },
@@ -169,6 +176,17 @@ export interface ModeConfig {
    * it is known the moment the final arrives.
    */
   pauseCutMs?: number;
+  /**
+   * Chinese only (off when absent). A buffer shorter than MIN_DISPATCH_CHARS
+   * that the rules call complete is almost always a scrap the recogniser
+   * punctuated on its own — Scribe commits "我。", "第一。", "耶稣的母亲。" as
+   * sentences — and shipped after completeMs it is spoken as a one-word
+   * clip. Such a buffer waits this long for the next words instead, so it
+   * joins the sentence it belongs to; it still ships alone after a real
+   * silence of this length. Of 12 one-to-four-word clips in a judged
+   * Cantonese run, 9 came from this path.
+   */
+  tinyCompleteMs?: number;
 }
 
 /** What the speech recogniser knows about the final being fed. */
@@ -193,15 +211,22 @@ const MODE_CONFIG: Record<Direction, Record<'fast' | 'smooth', ModeConfig>> = {
   // Mandarin is SVO, so a cut costs less than in Korean and completeMs/
   // incompleteMaxMs match ko-en. maxChars is far lower: spoken Mandarin runs
   // ~4-5 characters a second, so 400 characters would be ~90s of speech.
+  //
+  // softChars: once Scribe's partials kept a buffer open while the pastor
+  // talked on, a stammered 76-character run-on shipped as one piece and the
+  // modelled 95th-percentile delay on the CBCGL slice rose from 12.1s to
+  // 17.4s; relief at 60 characters (about 12s of Mandarin) brought it to
+  // 13.7s and the median below where it started. No buffer on the three
+  // Cantonese slices reached 60, so it changes nothing there.
   'zh-en': {
-    fast: { completeMs: 250, incompleteMaxMs: 2500, maxChars: 120, maxHoldMs: 8000 },
-    smooth: { completeMs: 350, incompleteMaxMs: 5000, maxChars: 180, maxHoldMs: 14000 },
+    fast: { completeMs: 250, incompleteMaxMs: 2500, maxChars: 120, softChars: 50, maxHoldMs: 8000, tinyCompleteMs: 2500 },
+    smooth: { completeMs: 350, incompleteMaxMs: 5000, maxChars: 180, softChars: 60, maxHoldMs: 14000, tinyCompleteMs: 2500 },
   },
   // Cantonese starts from Mandarin's timing. Spoken Cantonese runs a little
   // faster in characters, but the same caps measured fine on four sermons.
   'yue-en': {
-    fast: { completeMs: 250, incompleteMaxMs: 2500, maxChars: 120, maxHoldMs: 8000 },
-    smooth: { completeMs: 350, incompleteMaxMs: 5000, maxChars: 180, maxHoldMs: 14000 },
+    fast: { completeMs: 250, incompleteMaxMs: 2500, maxChars: 120, softChars: 50, maxHoldMs: 8000, tinyCompleteMs: 2500 },
+    smooth: { completeMs: 350, incompleteMaxMs: 5000, maxChars: 180, softChars: 60, maxHoldMs: 14000, tinyCompleteMs: 2500 },
   },
   'en-ko': {
     fast: { completeMs: 350, incompleteMaxMs: 3000, maxChars: 340, softChars: 180, maxHoldMs: 9000 },
@@ -454,6 +479,12 @@ export class KoreanChunker {
     if (this.detector.looksComplete(this.buffer) || pausedHere || this.oracleComplete === this.buffer) {
       this.armedAs = this.detector.looksComplete(this.buffer) ? 'rules-complete' : pausedHere ? 'pause' : 'oracle-complete';
       delay = this.cfg.completeMs;
+      // A punctuated scrap ("我。") waits for the sentence it belongs to; see
+      // tinyCompleteMs. Never set for Korean or English.
+      if (this.cfg.tinyCompleteMs && !pausedHere && this.buffer.length < MIN_DISPATCH_CHARS) {
+        this.armedAs = 'tiny-complete';
+        delay = this.cfg.tinyCompleteMs;
+      }
     } else if (this.detector.holdsForHead?.(this.buffer)) {
       // The head noun this modifier belongs to has not been spoken yet.
       // Shipping now is what produced the church/self-centeredness inversion,

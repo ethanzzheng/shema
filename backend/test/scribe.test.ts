@@ -91,6 +91,39 @@ test('Scribe: v3 Live and turn prediction go in the URL when asked for', async (
   srv.wss.close();
 });
 
+test('Scribe: mixed-language mode is off unless asked for', async () => {
+  const srv = await fakeScribe();
+  const s = scribe(srv.url, [], { multilangMode: true });
+  s.connect();
+  s.sendAudio(Buffer.alloc(3200, 2));
+  await until(() => srv.conns[0]?.msgs.length === 1);
+  assert.equal(new URL(srv.conns[0].url, 'ws://x').searchParams.get('multilang_mode'), 'true');
+  s.disconnect();
+  const plain = scribe(srv.url, []);
+  plain.connect();
+  plain.sendAudio(Buffer.alloc(3200, 2));
+  await until(() => srv.conns[1]?.msgs.length === 1);
+  assert.equal(new URL(srv.conns[1].url, 'ws://x').searchParams.get('multilang_mode'), null);
+  plain.disconnect();
+  srv.wss.close();
+});
+
+test('Scribe: a partial is passed on as an interim, so the chunker knows the speaker is still talking', async () => {
+  const srv = await fakeScribe();
+  const events: TranscriptEvent[] = [];
+  const s = scribe(srv.url, events, { transform: toHongKongScript });
+  s.connect();
+  await until(() => s.isConnected);
+  srv.conns[0].ws.send(JSON.stringify({ message_type: 'partial_transcript', text: '圣灵与' }));
+  srv.conns[0].ws.send(JSON.stringify({ message_type: 'partial_transcript', text: '   ' })); // nothing heard yet: no event
+  await until(() => events.length === 1);
+  assert.equal(events[0].isFinal, false);
+  assert.equal(events[0].text, '聖靈與');
+  assert.equal(events[0].audioEndSec, undefined); // interims carry no word times
+  s.disconnect();
+  srv.wss.close();
+});
+
 test('Scribe: a commit becomes a final with word times, transformed for display', async () => {
   const srv = await fakeScribe();
   const events: TranscriptEvent[] = [];

@@ -772,8 +772,14 @@ export function handleBroadcasterConnection(ws: WebSocket, session: Session): vo
         noVerbatim: cfg.scribe.noVerbatim,
         modelId: scribeCfg.modelId,
         commitStrategy: scribeCfg.commitStrategy,
-        // Scribe writes Simplified, so its bias terms are folded to match.
-        keyterms: [...new Set(keyterms.map(foldToSimplified))],
+        // Only the church's own glossary terms, never the generic church
+        // vocabulary list: that list was tuned for Deepgram, and on Scribe it
+        // bought nothing (register-blind character error 28→32% and 19→21%
+        // on one subtitled Cantonese sermon, 26→24% on another, 8→9% on
+        // Mandarin) while flipping the output between written Chinese and
+        // colloquial Cantonese characters from one session to the next. Scribe
+        // writes Simplified, so the terms are folded to match.
+        keyterms: [...new Set(budgetKeyterms(session.glossaryAll.map((t) => t.sourceTerm), []).keyterms.map(foldToSimplified))],
         transform: traditional ? toHongKongScript : undefined,
         ...sttHandlers,
         // Scribe refused the session (key, quota, plan): carry on with

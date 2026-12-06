@@ -322,6 +322,20 @@ test('glossaryEnvKey maps a slug to a legal env var name', () => {
   assert.equal(glossaryEnvKey('default'), 'CHURCH_GLOSSARY_DEFAULT');
 });
 
+test('stripMetaPreamble: a mid-output self-correction keeps only the corrected text', () => {
+  // Spoken to a Cantonese replay's judge as one line, "Wait, I should only
+  // translate what was said" included.
+  assert.equal(
+    stripMetaPreamble(
+      'He was very happy, because he was against Christianity. This Christian, this church leader, was one more of them gone. ' +
+        'Wait, I should only translate what was said. He was very happy, because he was anti-Christian. This Christian, this church leader.',
+    ),
+    'He was very happy, because he was anti-Christian. This Christian, this church leader.',
+  );
+  // An ordinary sentence with "translate" in it is left alone.
+  assert.equal(stripMetaPreamble('He said we should translate the Bible into every language.'), 'He said we should translate the Bible into every language.');
+});
+
 test('stripMetaPreamble: cuts a leaked translator preamble and keeps the translation', () => {
   // Observed live (cbcgl-1011-v3 #123): this would have been spoken aloud.
   assert.equal(

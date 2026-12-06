@@ -7,6 +7,7 @@
  *
  *   npx tsx evals/stt-compare.ts --runs yue-hw-v2,yue-hw-v3 \
  *     [--vtt ../recordings/cantonese/audio/youtube/X.zh-Hant.vtt --start 600 --duration 300]
+ *     [--fold-yue]   (score Cantonese register-blind: 佢/係/嘅 count as 他/是/的)
  */
 import fs from 'fs';
 import path from 'path';
@@ -33,13 +34,41 @@ function loadFinals(label: string): Final[] {
   return out;
 }
 
+/**
+ * --fold-yue: colloquial Cantonese characters to their written-Chinese
+ * equivalents, on BOTH sides, so the error rate measures what was heard and
+ * not which register the recogniser chose to write it in. Scribe writes the
+ * same sermon as "他说：如果你选我的话" one session and "佢话如果你拣我嘅话" the
+ * next (the production keyterm list flips it), and human subtitles are
+ * written Chinese, so without this an exact colloquial transcript scores
+ * worse than a paraphrase. Longest match first; the tone particles go.
+ */
+const YUE_TO_WRITTEN: [string, string][] = [
+  ['乜嘢', '什么'], ['点解', '为什么'], ['点样', '怎样'], ['边个', '谁'], ['边度', '哪里'],
+  ['呢个', '这个'], ['呢度', '这里'], ['呢啲', '这些'], ['嗰个', '那个'], ['嗰度', '那里'], ['嗰啲', '那些'],
+  ['而家', '现在'], ['今日', '今天'], ['琴日', '昨天'], ['听日', '明天'], ['成日', '经常'],
+  ['钟意', '喜欢'], ['我哋', '我们'], ['你哋', '你们'], ['佢哋', '他们'], ['唔系', '不是'], ['唔使', '不用'],
+  ['唔好', '不要'], ['系唔系', '是不是'], ['咁样', '这样'], ['即系', '就是'], ['跟住', '然后'],
+  ['佢', '他'], ['哋', '们'], ['系', '是'], ['嘅', '的'], ['喺', '在'], ['咗', '了'], ['啲', '些'], ['嗰', '那'],
+  ['冇', '没有'], ['唔', '不'], ['睇', '看'], ['嚟', '来'], ['畀', '给'], ['俾', '给'], ['搵', '找'], ['揾', '找'],
+  ['嘢', '东西'], ['咩', '什么'], ['噉', '这样'], ['咁', '这么'], ['拣', '选'], ['仔', '子'],
+];
+const YUE_PARTICLES = /[啦喇囉㗎喎噃吖啩嘞咋啫嘛]/g;
+function foldYue(s: string): string {
+  let t = s.replace(YUE_PARTICLES, '');
+  for (const [from, to] of YUE_TO_WRITTEN) t = t.split(from).join(to);
+  return t;
+}
+
 /** Characters that carry meaning for the error rate: no spaces, punctuation or fillers. */
 function normalise(s: string): string {
-  return foldToSimplified(s)
+  let t = foldToSimplified(s)
     .replace(/[\s\p{P}\p{S}]/gu, '')
-    .replace(/[呃嗯唔啊呀哦喔嘅咁]/g, (c) => (c === '嘅' || c === '咁' ? c : ''))
-    .toLowerCase();
+    .replace(/[呃嗯唔啊呀哦喔嘅咁]/g, (c) => (c === '嘅' || c === '咁' || (foldCantonese && c === '唔') ? c : ''));
+  if (foldCantonese) t = foldYue(t);
+  return t.toLowerCase();
 }
+const foldCantonese = process.argv.includes('--fold-yue');
 
 function levenshtein(a: string, b: string): number {
   const n = a.length, m = b.length;

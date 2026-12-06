@@ -202,3 +202,97 @@ All of it lives in `recordings/` and is gitignored.
    change ships.
 5. **Ship:** a per-direction config change, pushed only with approval and
    never during a service.
+
+## Round 5 (5 December 2026): where the Chinese directions stood against Korean, and what moved
+
+Every number below is from the same judge (Opus 5.5); the Korean baseline was
+re-judged with it. Five-minute slices unless noted. Delay is seconds from the
+end of a spoken sentence to the listener hearing it.
+
+| Direction, recording | Delay p50 / p95 | Pieces per min, clip | Flagged | Broken | Flow | Recogniser error |
+|---|---|---|---|---|---|---|
+| Korean, hanmaum 10 min (production code) | 6.3 / 14.7 s | 8.9, 4.6 s | 3/89 | 1 | 4.67 | not measured |
+| Mandarin, CBCGL, Scribe v2 (production) | 4.9 / 9.9 s | 11.8, 3.1 s | 1/59 | 3 | 4.33 | no reference |
+| Cantonese, subtitled sermon 1, Scribe v2 (production) | 5.1 / 9.8 s | 11.2, 3.7 s | 1/56 | 6 | 4.17 | 30% |
+| Cantonese, same, Scribe v3 Live | 4.1 / 12.3 s | 13.0, 3.0 s | 1/65 | 7 | 4.14 | 20% |
+| English→Korean, 4 min, never judged | 15.9 / 20.8 s | 16.8, 2.9 s | — | — | — | — |
+
+Per-line accuracy already matched Korean. The gap was flow, and it had two
+causes, both in how pieces were cut:
+
+1. **Every broken cut traced to one mechanism.** Scribe only commits at a 0.5s
+   silence (or the 10s cap). When the pastor trailed off ("——", "......") and
+   restarted within a second or two, the chunker's 5s incomplete-sentence
+   patience ran out while he was still speaking and shipped the fragment
+   alone. Korean never has this because Deepgram's interim results re-arm the
+   timer; Scribe's partials were discarded. Now they are forwarded as
+   interims (`stt-scribe.ts`), which also gives Chinese listeners the
+   provisional caption line.
+2. **One-word clips.** Scribe commits "我。", "第一。", "耶稣的母亲。" as
+   sentences; the rules called them complete and shipped them after 350ms.
+   Nine of twelve one-to-four-word clips in a judged Cantonese run came from
+   this path. A complete-looking buffer under 10 characters now waits 2.5s for
+   the words it belongs with (`tinyCompleteMs`, Chinese configs only).
+
+Holding buffers open while the pastor talks let one stammered 76-character
+Mandarin run-on become a single 12s clip that everything behind it queued
+for (modelled p95 12.1→17.4s). Clause relief past 60 characters (50 in fast
+mode), the mechanism English→Korean already uses, ships the complete clauses
+and keeps the live tail; the modelled p95 came back to 13.7s with the median
+below where it started, and no Cantonese buffer on three slices reached 60.
+
+Also in this round: the sermon brief keeps a people-with-gender line for the
+Chinese directions (the Cantonese "garble" flags were a story about Mary told
+with "he"); a leaked self-correction ("Wait, I should only translate what was
+said") is stripped down to the corrected text; and Scribe now gets only the
+church's own glossary terms as keyterms, not the generic church-vocabulary
+list (see recognition below).
+
+**Replays, Opus judge, before → after (final defaults):**
+
+| Slice | Delay p50 / p95 | Pieces | Flagged | Broken | Flow |
+|---|---|---|---|---|---|
+| Mandarin CBCGL, v2 | 4.9 / 9.9 → 4.9 / 12.3 s | 59 → 49 | 1 → 3 | 3 → 2 | 4.33 → 4.40 |
+| Cantonese sermon 1, v2 | 5.1 / 9.8 → 3.7 / 9.9 s | 56 → 45 | 1 → 0 | 6 → 0 | 4.17 → 4.40 |
+| Cantonese sermon 1, v3 | 4.1 / 12.3 → 4.6 / 13.3 s | 65 → 50 | 1 → 1 | 7 → 1 | 4.14 → 4.20 |
+| Cantonese holyword, v2 | 7.7 / 12.0 → 8.5 / 13.8 s | 65 → 55 | 2 → 2 | 2 → 2 | 4.14 → 4.00 |
+
+(The Cantonese rows are before clause relief was added; the timing model says
+it changes nothing on them. Judge noise on a five-minute slice is about ±0.4
+flow and ±3 flags, so the holyword row is a wash and the Mandarin flagged
+lines are two scripture completions of the kind the baseline also had.)
+Korean: the replay of its 10-minute baseline through the new chunker is
+identical in every cut and every dispatch time. 341 tests pass.
+
+**Recognition (character error against human subtitles, `stt-compare.ts`):**
+
+| Slice | Scribe v2 | Scribe v3 Live |
+|---|---|---|
+| Cantonese LJG0kJJfCIA 600–900 | 30% | 20% |
+| Cantonese sSWVPVXjRus 900–1200 | 34% | 27% |
+| Mandarin CCHC 2POc_bZgZ9c 1500–1800 | 12% | 8% |
+| Mandarin Hesed hZunDwxyhIc 1500–1800 | 14% | 10% |
+
+v3 Live wins all four; the October judge verdict against it on Mandarin was
+noise. Recommendation: `SCRIBE_MODEL_ZH=scribe_v3_live` as well as
+`SCRIBE_MODEL_YUE`. Scribe's `multilang_mode` changed nothing (21% vs 20%).
+The production keyterm list looked catastrophic (30→47% on v2) until the
+output was read: it flips Scribe from written-Chinese paraphrase to verbatim
+colloquial Cantonese (佢話 for 他說), which the written subtitles punish.
+Scored register-blind (`--fold-yue`, 佢/係/嘅 counted as 他/是/的) the list
+costs 2–4 points on one sermon and gains 2 on the other, so it is gone from
+the Scribe connection. Register-blind, the real Cantonese error is 19–26%
+against Mandarin's 8–10%; Cantonese subtitles are themselves paraphrases, so
+part of that is the reference. The reference material is under
+`recordings/{cantonese,mandarin}/audio/youtube/` with its `.vtt` files.
+
+**Harness this round:** `scribe-realtime.ts` records partials (`--multilang`,
+`--default-keyterms`); `chunk-replay.ts --interims` (recorded partials, or
+rebuilt from word times for older runs) and `--model-length` (free timing
+model: English stand-in sized at 2.76 characters per Chinese character);
+`stt-compare.ts --fold-yue`.
+
+**Still open:** a recogniser bake-off for Cantonese (Qwen3-ASR-Flash-Realtime,
+Azure zh-HK, Speechmatics; each needs a key), which is the only lever left
+for the 19–26%; a second Mandarin service recording; English→Korean's
+timing; the reverse directions.

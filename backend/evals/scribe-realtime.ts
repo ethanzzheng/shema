@@ -22,6 +22,8 @@ import fs from 'fs';
 import path from 'path';
 import { execFileSync } from 'child_process';
 import { ScribeSTT } from '../src/stt-scribe';
+import { DEFAULT_KEYTERMS_YUE, DEFAULT_KEYTERMS_ZH } from '../src/stt';
+import { foldToSimplified } from '../src/zh-script';
 import { runsDir } from './recordings';
 
 function arg(flag: string, dflt = ''): string {
@@ -55,7 +57,18 @@ const maxCommitSec = Number(arg('--max-commit', '10'));
 // --model scribe_v2_realtime | scribe_v3_live; --commit vad | turn_prediction (v3 Live only).
 const modelId = arg('--model', 'scribe_v2_realtime');
 const commitStrategy = (arg('--commit', 'vad') === 'turn_prediction' ? 'turn_prediction' : 'vad') as 'vad' | 'turn_prediction';
+// --multilang: Scribe's mixed-language mode (English words inside Cantonese).
+// --default-keyterms: the production bias list for the direction, folded to
+// Simplified as the broadcaster sends it; --keyterms a,b adds explicit terms.
+const multilangMode = process.argv.includes('--multilang');
+const keytermList = [
+  ...(process.argv.includes('--default-keyterms')
+    ? (direction === 'yue-en' ? DEFAULT_KEYTERMS_YUE : DEFAULT_KEYTERMS_ZH).map(foldToSimplified)
+    : []),
+  ...(arg('--keyterms') ? arg('--keyterms').split(',') : []),
+];
 const msgs: Record<string, unknown>[] = [];
+const commits = () => msgs.filter((m) => m.type === 'transcript' && m.isFinal === true).length;
 let t0 = 0;
 const clock = () => +((Date.now() - t0) / 1000).toFixed(3);
 
@@ -69,11 +82,17 @@ const stt = new ScribeSTT({
   maxCommitSec,
   modelId,
   commitStrategy,
-  keyterms: arg('--keyterms') ? arg('--keyterms').split(',') : [],
+  multilangMode,
+  keyterms: [...new Set(keytermList)],
   onTranscript: (e) => {
+    // Commits and partials alike, each as what it is. The partials let
+    // chunk-replay --interims replay the chunker with the real "still
+    // talking" signal instead of one rebuilt from word times.
     msgs.push({
-      t: clock(), src: 'broadcaster', type: 'transcript', korean: e.text, isFinal: true, timestamp: e.timestamp,
-      audioStartSec: e.audioStartSec, audioEndSec: e.audioEndSec, firstWordSec: e.firstWordSec, lastWordEndSec: e.lastWordEndSec,
+      t: clock(), src: 'broadcaster', type: 'transcript', korean: e.text, isFinal: e.isFinal, timestamp: e.timestamp,
+      ...(e.isFinal
+        ? { audioStartSec: e.audioStartSec, audioEndSec: e.audioEndSec, firstWordSec: e.firstWordSec, lastWordEndSec: e.lastWordEndSec }
+        : {}),
     });
   },
   onError: (err) => console.error('[scribe]', err.message),
@@ -88,7 +107,7 @@ async function main(): Promise<void> {
     const wait = t0 + n * CHUNK_MS - Date.now();
     if (wait > 0) await new Promise((r) => setTimeout(r, wait));
     stt.sendAudio(pcm.subarray(off, off + BYTES_PER_CHUNK));
-    if (n % 600 === 0) console.log(`[scribe] ${Math.round((n * CHUNK_MS) / 1000)}s sent, ${msgs.length - 1} commits`);
+    if (n % 600 === 0) console.log(`[scribe] ${Math.round((n * CHUNK_MS) / 1000)}s sent, ${commits()} commits`);
   }
   await stt.finish(5000);
   const dir = path.join(runsDir(direction), label);
@@ -96,9 +115,11 @@ async function main(): Promise<void> {
   fs.writeFileSync(path.join(dir, 'messages.jsonl'), msgs.map((m) => JSON.stringify(m)).join('\n') + '\n');
   fs.writeFileSync(path.join(dir, 'summary.json'), JSON.stringify({
     label, media, room: label, mode: 'smooth', direction, audioSeconds: durationSec, audioStartT: 0,
-    startSec, stt: modelId, commitStrategy, vadSilence: vad, noVerbatim, maxCommitSec, finishedAt: new Date().toISOString(),
+    startSec, stt: modelId, commitStrategy, vadSilence: vad, noVerbatim, multilangMode, keyterms: keytermList.length, maxCommitSec,
+    commits: commits(), partials: msgs.filter((m) => m.type === 'transcript' && m.isFinal === false).length,
+    finishedAt: new Date().toISOString(),
   }, null, 2));
-  console.log(`[scribe] ${msgs.length - 1} commits → ${dir}`);
+  console.log(`[scribe] ${commits()} commits → ${dir}`);
   process.exit(0);
 }
 main().catch((e) => { console.error(e); process.exit(1); });
