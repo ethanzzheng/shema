@@ -1,15 +1,24 @@
 'use client';
 
-import { useEffect, useLayoutEffect, useRef, useState, useCallback } from 'react';
+import { useEffect, useRef, useState, useCallback } from 'react';
 import { WsClient, ServerMessage, AudioChunkMsg, TranslationMsg, TranscriptHistoryMsg } from '@/lib/ws-client';
 import { AudioPlaybackQueue } from '@/lib/audio-playback';
 import { AudioStreamPlayer, base64ToBytes } from '@/lib/audio-stream';
 import { getBackendWsUrl } from '@/lib/backend-config';
 import { churchDisplayName } from '@/lib/slug';
+import { useFollowLive } from '@/lib/follow-live';
 import { CaretDown, CaretRight, Pause, Play, SpeakerHigh } from '@phosphor-icons/react';
 import { Seg, Switch } from '@/components/app/chrome';
+import BackToLive, { type BackToLivePlacement } from '@/components/app/BackToLive';
 import { applyTheme, readTheme, saveTheme, type Theme } from '@/lib/theme';
 import '@/components/app/listener.css';
+
+/**
+ * Where the Back-to-live control sits once the reader has scrolled away.
+ * Provisional: /color-lab?v=back shows the three placements side by side;
+ * set the one chosen here.
+ */
+const BACK_TO_LIVE: BackToLivePlacement = 'pill';
 
 /**
  * When a page the phone froze comes back, audio queued beyond the normal
@@ -174,58 +183,20 @@ export default function ListenerView({ church }: { church: string }) {
   const lastSpokenSeqRef = useRef(0);
   const handleMessageRef = useRef<(msg: ServerMessage) => void>(() => {});
   const scrollRef = useRef<HTMLDivElement>(null);
-  const autoScrollRef = useRef(true);
-  const programmaticScrollRef = useRef(false);
+  const linesRef = useRef<HTMLDivElement>(null);
 
-  const followLive = useCallback(() => {
-    if (!autoScrollRef.current || !scrollRef.current) return;
-    const container = scrollRef.current;
-    programmaticScrollRef.current = true;
-    const el = spokenSeq > 0 ? container.querySelector(`[data-seq="${spokenSeq}"]`) : null;
-    if (el) {
-      // Centre the line by scrolling the transcript only. scrollIntoView also
-      // scrolls the page, which on iOS pushed the church-name bar off the top.
-      const c = container.getBoundingClientRect();
-      const r = (el as HTMLElement).getBoundingClientRect();
-      container.scrollTop += r.top - c.top - (c.height - r.height) / 2;
-    } else {
-      container.scrollTop = container.scrollHeight;
-    }
-    // The scroll handler fires asynchronously
-    setTimeout(() => { programmaticScrollRef.current = false; }, 50);
-  }, [spokenSeq]);
+  // Synced to the EAR: lines already heard fade above, the line whose audio
+  // is playing NOW is the bright one, and translated-but-not-yet-spoken
+  // lines wait faint below. When audio isn't the driver (captions-only), the
+  // newest line is the live one.
+  const lastSeq = transcript.length > 0 ? transcript[transcript.length - 1].seq : 0;
+  const audioDriven = audioStarted && ttsMode !== 'off' && spokenSeq > 0;
+  const highlightSeq = lastSeq === 0 ? 0 : audioDriven ? Math.min(spokenSeq, lastSeq) : lastSeq;
 
-  // Keep the SPOKEN line in view (unless the user scrolled away to read).
-  useEffect(followLive, [transcript, followLive]);
-
-  // A new caption size reflows every line while scrollTop stays put, which
-  // left the view drifting up the page mid-sermon. Re-anchor before paint,
-  // if the reader was following the live line when they tapped.
-  const followingAtResizeRef = useRef(false);
-  useLayoutEffect(() => {
-    if (!followingAtResizeRef.current) return;
-    followingAtResizeRef.current = false;
-    autoScrollRef.current = true;
-    followLive();
-    // followLive is read fresh on purpose; only a size change re-anchors.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [textSize]);
-
-  const handleScroll = () => {
-    if (!scrollRef.current || programmaticScrollRef.current) return;
-    const container = scrollRef.current;
-    // Re-latch auto-scroll when the user brings the live line back into view
-    // (or reaches the bottom); manual scrolling away releases it.
-    const el = container.querySelector(`[data-seq="${spokenSeq}"]`) as HTMLElement | null;
-    if (el) {
-      const c = container.getBoundingClientRect();
-      const r = el.getBoundingClientRect();
-      autoScrollRef.current = r.top < c.bottom && r.bottom > c.top;
-    } else {
-      const { scrollTop, scrollHeight, clientHeight } = container;
-      autoScrollRef.current = scrollHeight - scrollTop - clientHeight < 60;
-    }
-  };
+  // Keep the live line in view unless the reader scrolled away to re-read;
+  // survive rotations, caption sizes and the address bar (lib/follow-live.ts).
+  const { following, onScroll, backToLive } = useFollowLive(scrollRef, linesRef, highlightSeq, transcript);
+  const showBackToLive = !following && transcript.length > 0;
 
   useEffect(() => {
     const saved = window.localStorage.getItem('shema-caption-size');
@@ -252,7 +223,6 @@ export default function ListenerView({ church }: { church: string }) {
   }, [audioStarted]);
 
   const changeTextSize = (size: 's' | 'm' | 'l') => {
-    followingAtResizeRef.current = autoScrollRef.current;
     setTextSize(size);
     try { window.localStorage.setItem('shema-caption-size', size); } catch {}
   };
@@ -735,59 +705,54 @@ export default function ListenerView({ church }: { church: string }) {
         )}
 
         {/* Full transcript; only the spoken line is bright */}
-        <div ref={scrollRef} onScroll={handleScroll} className="ls-scroll">
-          {transcript.length > 0 ? (
-            <>
-              {/* Synced to the EAR: lines already heard fade above, the line
-                  whose audio is playing NOW is the bright one, and
-                  translated-but-not-yet-spoken lines wait faint below. When
-                  audio isn't the driver (captions-only), the newest line is
-                  the live one. */}
-              {(() => {
-                const lastSeq = transcript[transcript.length - 1].seq;
-                const audioDriven = audioStarted && ttsMode !== 'off' && spokenSeq > 0;
-                const highlightSeq = audioDriven ? Math.min(spokenSeq, lastSeq) : lastSeq;
-                return transcript.map((entry) => {
-                  const text = entry.sermon;
-                  if (entry.seq === highlightSeq) {
+        <div className="ls-stage">
+          <div ref={scrollRef} onScroll={onScroll} className="ls-scroll">
+            <div ref={linesRef} className="ls-lines">
+              {transcript.length > 0 ? (
+                <>
+                  {transcript.map((entry) => {
+                    const text = entry.sermon;
+                    if (entry.seq === highlightSeq) {
+                      return (
+                        <p key={entry.seq} data-seq={entry.seq} lang={outLangAttr} className="ap-cap-now ls-line">
+                          {text}
+                        </p>
+                      );
+                    }
+                    const upcoming = entry.seq > highlightSeq;
                     return (
-                      <p key={entry.seq} data-seq={entry.seq} lang={outLangAttr} className="ap-cap-now ls-line">
+                      <p
+                        key={entry.seq}
+                        data-seq={entry.seq}
+                        lang={outLangAttr}
+                        className={`ap-cap-heard ls-line${upcoming ? ' ls-upcoming' : ''}`}
+                      >
                         {text}
                       </p>
                     );
-                  }
-                  const upcoming = entry.seq > highlightSeq;
-                  return (
-                    <p
-                      key={entry.seq}
-                      data-seq={entry.seq}
-                      lang={outLangAttr}
-                      className={`ap-cap-heard ls-line${upcoming ? ' ls-upcoming' : ''}`}
-                    >
-                      {text}
+                  })}
+                  {/* Tentative live line: raw source-language STT, clearly styled
+                      as provisional; cleared when the confirmed translation lands. */}
+                  {partial && (
+                    <p className="ap-cap-next ls-line" lang={srcLangAttr}>
+                      {partial}
+                      <span className="ap-caret" aria-hidden />
                     </p>
-                  );
-                });
-              })()}
-              {/* Tentative live line: raw source-language STT, clearly styled
-                  as provisional; cleared when the confirmed translation lands. */}
-              {partial && (
+                  )}
+                </>
+              ) : partial ? (
                 <p className="ap-cap-next ls-line" lang={srcLangAttr}>
                   {partial}
                   <span className="ap-caret" aria-hidden />
                 </p>
+              ) : (
+                <p className="ls-empty">
+                  {!broadcastActive ? 'Waiting for broadcast to start…' : 'Translating…'}
+                </p>
               )}
-            </>
-          ) : partial ? (
-            <p className="ap-cap-next ls-line" lang={srcLangAttr}>
-              {partial}
-              <span className="ap-caret" aria-hidden />
-            </p>
-          ) : (
-            <p className="ls-empty">
-              {!broadcastActive ? 'Waiting for broadcast to start…' : 'Translating…'}
-            </p>
-          )}
+            </div>
+          </div>
+          {showBackToLive && BACK_TO_LIVE !== 'player' && <BackToLive placement={BACK_TO_LIVE} onClick={backToLive} />}
         </div>
 
         {/* Errors */}
@@ -807,9 +772,13 @@ export default function ListenerView({ church }: { church: string }) {
               </button>
               <div className="ap-player-label">
                 <strong>{outputLang} audio</strong>
-                <span className={paused ? 'ap-muted' : 'ap-ok'}>
-                  {paused ? 'Paused' : behindSec > 3 ? `${behindSec}s behind` : 'Live'}
-                </span>
+                {showBackToLive && BACK_TO_LIVE === 'player' ? (
+                  <BackToLive placement="player" onClick={backToLive} />
+                ) : (
+                  <span className={paused ? 'ap-muted' : 'ap-ok'}>
+                    {paused ? 'Paused' : behindSec > 3 ? `${behindSec}s behind` : 'Live'}
+                  </span>
+                )}
               </div>
               <div className="ap-sizes" role="radiogroup" aria-label="Caption text size">
                 {(['s', 'm', 'l'] as const).map((sz) => (
