@@ -9,16 +9,9 @@ import { churchDisplayName } from '@/lib/slug';
 import { useFollowLive } from '@/lib/follow-live';
 import { CaretDown, CaretRight, Pause, Play, SpeakerHigh } from '@phosphor-icons/react';
 import { Seg, Switch } from '@/components/app/chrome';
-import BackToLive, { type BackToLivePlacement } from '@/components/app/BackToLive';
+import BackToLive from '@/components/app/BackToLive';
 import { applyTheme, readTheme, saveTheme, type Theme } from '@/lib/theme';
 import '@/components/app/listener.css';
-
-/**
- * Where the Back-to-live control sits once the reader has scrolled away.
- * Provisional: /color-lab?v=back shows the three placements side by side;
- * set the one chosen here.
- */
-const BACK_TO_LIVE: BackToLivePlacement = 'pill';
 
 /**
  * When a page the phone froze comes back, audio queued beyond the normal
@@ -752,7 +745,7 @@ export default function ListenerView({ church }: { church: string }) {
               )}
             </div>
           </div>
-          {showBackToLive && BACK_TO_LIVE !== 'player' && <BackToLive placement={BACK_TO_LIVE} onClick={backToLive} />}
+          {showBackToLive && <BackToLive onClick={backToLive} />}
         </div>
 
         {/* Errors */}
@@ -772,13 +765,9 @@ export default function ListenerView({ church }: { church: string }) {
               </button>
               <div className="ap-player-label">
                 <strong>{outputLang} audio</strong>
-                {showBackToLive && BACK_TO_LIVE === 'player' ? (
-                  <BackToLive placement="player" onClick={backToLive} />
-                ) : (
-                  <span className={paused ? 'ap-muted' : 'ap-ok'}>
-                    {paused ? 'Paused' : behindSec > 3 ? `${behindSec}s behind` : 'Live'}
-                  </span>
-                )}
+                <span className={paused ? 'ap-muted' : 'ap-ok'}>
+                  {paused ? 'Paused' : behindSec > 3 ? `${behindSec}s behind` : 'Live'}
+                </span>
               </div>
               <div className="ap-sizes" role="radiogroup" aria-label="Caption text size">
                 {(['s', 'm', 'l'] as const).map((sz) => (

@@ -62,38 +62,20 @@
 .ls-errors p { color: var(--danger); font-size: 15px; line-height: 1.45; }
 
 /* ── Back to live (components/app/BackToLive.tsx) ─────────────────────────
-   Shown only while the reader has scrolled away from the live line. Three
-   placements, a study until one is chosen. */
-.ls-back { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 0; font: inherit; font-size: 15px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+   A pill floating at the foot of the transcript, centred, shown only while
+   the reader has scrolled away from the live line. */
+.ls-back {
+  position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%);
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 44px; padding: 0 18px 0 14px; border: 0; border-radius: 999px;
+  background: var(--accent); color: var(--on-ink);
+  font: inherit; font-size: 15px; font-weight: 600; white-space: nowrap; cursor: pointer;
+  box-shadow: 0 8px 24px -8px color-mix(in srgb, var(--accent) 70%, transparent), 0 1px 2px rgba(0, 0, 0, 0.12);
+  animation: ls-back-in 0.18s ease-out;
+}
 .ls-back svg { width: 16px; height: 16px; flex: none; }
 .ls-back:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-/* A. A pill floating at the foot of the transcript, centred. */
-.ls-back-pill {
-  position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%);
-  min-height: 44px; padding: 0 18px 0 14px; border-radius: 999px;
-  background: var(--accent); color: var(--on-ink);
-  box-shadow: 0 8px 24px -8px color-mix(in srgb, var(--accent) 70%, transparent), 0 1px 2px rgba(0, 0, 0, 0.12);
-  animation: ls-back-in-pill 0.18s ease-out;
-}
-/* B. A round button at the bottom right, where the thumb already rests. */
-.ls-back-corner {
-  position: absolute; right: max(16px, env(safe-area-inset-right)); bottom: 14px;
-  width: 48px; height: 48px; border-radius: 50%;
-  background: var(--surface); color: var(--ink); border: 1px solid var(--line-strong);
-  box-shadow: 0 8px 24px -10px rgba(0, 0, 0, 0.4);
-  animation: ls-back-in 0.18s ease-out;
-}
-.ls-back-corner svg { width: 20px; height: 20px; }
-/* C. The player's status line becomes the control: nothing floats over the words. */
-.ls-back-player {
-  justify-content: flex-start; gap: 4px;
-  margin: -10px 0; padding: 10px 0;
-  background: none; color: var(--accent); font-size: 14px;
-  animation: ls-back-in 0.18s ease-out;
-}
-.ls-back-player svg { width: 14px; height: 14px; }
-@keyframes ls-back-in { from { opacity: 0; transform: translateY(6px); } }
-@keyframes ls-back-in-pill { from { opacity: 0; transform: translate(-50%, 6px); } }
+@keyframes ls-back-in { from { opacity: 0; transform: translate(-50%, 6px); } }
 @media (prefers-reduced-motion: reduce) { .ls-back { animation: none; } }
 
 .ls-player { flex-shrink: 0; padding-left: max(20px, env(safe-area-inset-left)); padding-right: max(20px, env(safe-area-inset-right)); }

@@ -2,37 +2,18 @@
 
 import { ArrowDown } from '@phosphor-icons/react';
 
-export type BackToLivePlacement = 'pill' | 'corner' | 'player';
-
 /**
  * The way back to the live caption once the reader has scrolled up to
- * re-read. Rendered only while they are away from the live line.
+ * re-read: a pill floating at the foot of the transcript, inside
+ * `.ls-stage`. Rendered only while they are away from the live line.
  *
- * Three placements, a design study until one is chosen (styles in
- * listener.css): `pill`, floating at the foot of the transcript; `corner`,
- * a round button at its bottom right; `player`, the status line of the
- * player turned into the control, so nothing floats over the words.
- * The first two sit inside `.ls-stage`; the last goes where the status
- * line is.
+ * Chosen 2026-12-15 over a round button in the corner and a control in the
+ * player's status line: labelled, under the thumb, and in the one colour
+ * the screen uses for the thing to tap.
  */
-export default function BackToLive({
-  placement,
-  onClick,
-  label = 'Back to live',
-}: {
-  placement: BackToLivePlacement;
-  onClick: () => void;
-  label?: string;
-}) {
-  if (placement === 'corner') {
-    return (
-      <button type="button" className="ls-back ls-back-corner" onClick={onClick} aria-label={label} title={label}>
-        <ArrowDown weight="bold" aria-hidden />
-      </button>
-    );
-  }
+export default function BackToLive({ onClick, label = 'Back to live' }: { onClick: () => void; label?: string }) {
   return (
-    <button type="button" className={`ls-back ls-back-${placement}`} onClick={onClick}>
+    <button type="button" className="ls-back" onClick={onClick}>
       <ArrowDown weight="bold" aria-hidden /> {label}
     </button>
   );
